@@ -461,12 +461,12 @@
   $("#sections").addEventListener("click", e => {
     if (!current) return;
     const t = current.company._key;
-    // test di rilevanza SI/NO
+    // test di rilevanza: Auto (rimuove override) / SI (true) / NO (false)
     const relBtn = e.target.closest(".seg[data-rel] button");
     if (relBtn) {
       const method = relBtn.closest(".seg").dataset.rel;
-      const val = relBtn.dataset.val === "1";
-      setOv(t, "relevance", method, val ? null : false);   // default = rilevante
+      const v = relBtn.dataset.val;
+      setOv(t, "relevance", method, v === "auto" ? null : v === "1");
       refreshCompany();
       return;
     }
@@ -497,8 +497,12 @@
   // ============================================================
   function secSintesi(D) {
     const c = D.company, s = D.synth, cur = c.currency;
-    // toggle "Rilevante SI/NO" per metodo (test di rilevanza dell'Excel)
-    const tpCards = s.targets.map(t => `
+    // test di rilevanza: automatico (regole delle slide) + forzatura manuale
+    const tpCards = s.targets.map(t => {
+      const reason = t.mode === "manual"
+        ? (t.relevant ? "Forzato manualmente su SI" : "Forzato manualmente su NO")
+        : (t.relevant ? "Auto: metodo applicabile" : "Auto: escluso — " + t.reason);
+      return `
       <div class="tp-card ${t.relevant ? "" : "tp-excluded"}">
         <div class="t">${t.label}</div>
         <div class="p">${fmtPrice(t.tp, cur)}</div>
@@ -506,11 +510,14 @@
         <div class="rel-row">
           <span class="rel-label">Rilevante</span>
           <div class="seg seg-mini" data-rel="${t.key}">
-            <button data-val="1" class="${t.relevant ? "active" : ""}">SI</button>
-            <button data-val="0" class="${t.relevant ? "" : "active"}">NO</button>
+            <button data-val="auto" class="${t.mode === "auto" ? "active" : ""}">Auto</button>
+            <button data-val="1" class="${t.mode === "manual" && t.relevant ? "active" : ""}">SI</button>
+            <button data-val="0" class="${t.mode === "manual" && !t.relevant ? "active" : ""}">NO</button>
           </div>
         </div>
-      </div>`).join("");
+        <div class="rel-reason ${t.relevant ? "" : "rel-reason-off"}">${reason}</div>
+      </div>`;
+    }).join("");
     const notches = [
       ["Score della rating matrix", `${s.matrixCell} (${fmtN(s.matrixScore, 2)})`],
       ["Impatto della valutazione sulla liquidità (in notch)", (s.liqNotch >= 0 ? "+" : "") + s.liqNotch],

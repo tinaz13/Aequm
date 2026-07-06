@@ -493,16 +493,55 @@ const Engine = (() => {
   // ============================================================
   // 11. SINTESI — foglio "Profilo di mkt (sintesi)"
   // ============================================================
+  // Test di rilevanza AUTOMATICO, con le regole delle slide:
+  // - multipli storici: non applicabili a società in perdita o "growth"
+  //   (CAGR ricavi atteso >25%), perché fuorvianti (slide p280-281)
+  // - peer analysis: servono comparabili a sufficienza
+  // - DCF: metodo "assoluto", utilizzabile sempre (se calcolabile)
+  // - infine: un metodo con target fuori scala rispetto alla mediana
+  //   degli altri viene escluso (analogo al giudizio dell'analista)
+  function autoRelevance(c, mult, peer, dcf) {
+    const f = c.fin;
+    const fwdCagr = Math.pow(f.revenues[5] / f.revenues[3], 1 / 2) - 1;
+    const inLoss = f.ebitda[2] <= 0 || f.netIncome[2] <= 0;
+    const out = {
+      mult: { ok: true, reason: "" },
+      peer: { ok: true, reason: "" },
+      dcf:  { ok: true, reason: "" },
+    };
+    if (inLoss) out.mult = { ok: false, reason: "società in perdita: multipli non applicabili" };
+    else if (fwdCagr > 0.25) out.mult = { ok: false, reason: "growth stock (CAGR atteso " + Math.round(fwdCagr * 100) + "%): i multipli storici sono fuorvianti" };
+    if ((c.peers || []).length < 3) out.peer = { ok: false, reason: "comparabili insufficienti (" + (c.peers || []).length + " peer)" };
+    if (!isNum(dcf.fair) || dcf.fair <= 0) out.dcf = { ok: false, reason: "DCF non calcolabile con le ipotesi correnti" };
+    // esclusione outlier: target che devia >75% dalla mediana dei metodi validi
+    const vals = [["mult", mult.target], ["peer", peer.target], ["dcf", dcf.fair]]
+      .filter(([k, v]) => out[k].ok && isNum(v) && v > 0);
+    if (vals.length >= 3) {
+      const sorted = vals.map(([, v]) => v).sort((a, b) => a - b);
+      const med = sorted[1];
+      for (const [k, v] of vals) {
+        if (Math.abs(v / med - 1) > 0.75) out[k] = { ok: false, reason: "target fuori scala rispetto agli altri metodi (>±75% dalla mediana)" };
+      }
+    }
+    // salvaguardia: almeno un metodo deve restare
+    if (!out.mult.ok && !out.peer.ok && !out.dcf.ok) out.dcf = { ok: true, reason: "" };
+    return out;
+  }
+
   function synthesis(c, mult, peer, dcf, matrix, liq, qual, relevance) {
     const P = c.price;
-    // Test di rilevanza (come le celle "Rilevante SI/NO" dell'Excel):
-    // i metodi esclusi dall'analista non entrano nella media
-    const rel = { mult: true, peer: true, dcf: true, ...(relevance || {}) };
+    // rilevanza: automatica (regole delle slide) + eventuale forzatura manuale
+    const auto = autoRelevance(c, mult, peer, dcf);
+    const manual = relevance || {};
     const targets = [
       { key: "mult", label: "Target price con metodo dei multipli storici", tp: mult.target },
       { key: "peer", label: "Target price con peer analysis", tp: peer.target },
       { key: "dcf",  label: "Fair value con metodo del DCF", tp: dcf.fair },
-    ].map(t => ({ ...t, up: t.tp / P - 1, relevant: rel[t.key] !== false }));
+    ].map(t => {
+      const hasManual = typeof manual[t.key] === "boolean";
+      const relevant = hasManual ? manual[t.key] : auto[t.key].ok;
+      return { ...t, up: t.tp / P - 1, relevant, mode: hasManual ? "manual" : "auto", reason: auto[t.key].reason };
+    });
     const used = targets.filter(t => t.relevant && isNum(t.tp));
     const avgTarget = used.length ? avg(used.map(t => t.tp)) : NaN;
     const avgUp = avgTarget / P - 1;

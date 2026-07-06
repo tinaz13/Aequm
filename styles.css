@@ -364,14 +364,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .legend .sw { width: 10px; height: 10px; border-radius: 3px; }
 
 /* target price cards */
-.tp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.tp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; align-items: stretch; }
 .tp-card {
   padding: 20px; border-radius: 16px;
   background: var(--surface); border: 1px solid var(--border);
+  display: flex; flex-direction: column;
 }
-.tp-card .t { font-size: 13px; color: var(--text-2); font-weight: 600; }
+.tp-card .t { font-size: 13px; color: var(--text-2); font-weight: 600; min-height: 40px; }
 .tp-card .p { font-size: 27px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.tp-card .d { font-size: 13.5px; font-weight: 700; margin-top: 2px; }
+.tp-card .d { font-size: 13.5px; font-weight: 700; margin-top: 2px; height: 20px; }
 
 /* liquidity gauge / judgment list */
 .judgment-scale { display: flex; flex-direction: column; gap: 8px; }
@@ -537,18 +538,21 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .card-flex .chart-fill { flex: 1; display: flex; flex-direction: column; justify-content: center; }
 
 /* ============ Controlli dell'analista (override e rilevanza) ============ */
-.rel-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.rel-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .rel-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); font-weight: 700; }
-.seg-mini { padding: 2px; border-radius: 9px; }
-.seg-mini button { padding: 3px 10px; min-height: 26px; font-size: 11.5px; border-radius: 7px; }
-.tp-card.tp-excluded { opacity: 0.45; }
-.tp-card.tp-excluded .rel-row { opacity: 1; }
+.seg-mini { padding: 2px; border-radius: 9px; flex-shrink: 0; }
+.seg-mini button { padding: 3px 9px; min-height: 26px; font-size: 11.5px; border-radius: 7px; min-width: 34px; }
+.rel-reason { margin-top: 8px; font-size: 11.5px; line-height: 1.35; color: var(--text-3); }
+.rel-reason-off { color: var(--orange); }
+.tp-card.tp-excluded { opacity: 0.5; }
+.tp-card.tp-excluded .rel-row, .tp-card.tp-excluded .rel-reason { opacity: 1; }
 
 .ov-select {
-  flex-shrink: 0; min-width: 58px; height: 34px; padding: 0 8px;
+  flex-shrink: 0; width: 62px; height: 34px; padding: 0 6px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
   color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 700;
   font-variant-numeric: tabular-nums; outline: none; cursor: pointer;
+  text-align: center; text-align-last: center;
   transition: border-color .2s, background .2s;
 }
 .ov-select:hover { border-color: var(--border-strong); }
@@ -565,5 +569,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   text-decoration: underline; text-underline-offset: 2px;
 }
 .ov-reset:hover { color: #409cff; }
-.meter .ov-select { margin-left: 10px; }
-.meter .m-val { width: 34px; }
+/* riga del profilo di business: barra + selettore + "/max" incolonnati */
+.meter { display: grid; grid-template-columns: 1.5fr 2fr 62px 34px; align-items: center; gap: 12px; margin: 10px 0; }
+.meter .m-val { width: auto; text-align: right; }
