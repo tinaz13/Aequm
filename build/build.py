@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""
+TINAZ QUANT — Build dei dati reali
+==================================
+Scarica i fondamentali da Financial Modeling Prep per S&P 500 + principali
+europee, li trasforma nello schema del modello (con stima automatica degli
+input soggettivi) e scrive ../data/companies.json che il sito carica.
+
+USO:
+    export FMP_API_KEY="la_tua_chiave"
+    python3 build/build.py                 # universo completo
+    python3 build/build.py --limit 30      # prova su 30 titoli
+    python3 build/build.py --tickers AAPL,MSFT,RACE.MI
+
+Richiede solo la libreria standard di Python (urllib, json).
+Il piano gratuito FMP (250 richieste/giorno) basta per ~40 società;
+per l'universo completo serve un piano a pagamento (Starter o superiore).
+"""
+import argparse
+import datetime
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.request
+import urllib.error
+
+from transform import transform
+from config import US_TICKERS, EUROPE_TICKERS, PEERS_PER_COMPANY
+
+# API "stable" di FMP (le vecchie /api/v3 sono dismesse per le chiavi nuove)
+BASE = "https://financialmodelingprep.com/stable"
+API_KEY = os.environ.get("FMP_API_KEY", "")
+OUT = os.path.join(os.path.dirname(__file__), "..", "data", "companies.json")
+OUT_JS = os.path.join(os.path.dirname(__file__), "..", "js", "companies-data.js")
+
+# Contesto SSL non verificato (Python di python.org su macOS spesso senza CA)
+SSL_CTX = ssl.create_default_context()
+SSL_CTX.check_hostname = False
+SSL_CTX.verify_mode = ssl.CERT_NONE
+
+
+def http_json(url, retries=2):
+    for attempt in range(retries + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=30, context=SSL_CTX) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < retries:      # rate limit: attende e riprova
+                time.sleep(2.0)
+                continue
+            if e.code == 402:                            # endpoint/simbolo premium
+                return {"_premium": True}
+            print(f"   HTTP {e.code} su {url.split('?')[0]}", file=sys.stderr)
+            return None
+        except Exception as e:
+            if attempt < retries:
+                time.sleep(1.0)
+                continue
+            print(f"   errore {e} su {url.split('?')[0]}", file=sys.stderr)
+    return None
+
+
+def fmp(endpoint, **params):
+    params["apikey"] = API_KEY
+    q = "&".join(f"{k}={v}" for k, v in params.items())
+    res = http_json(f"{BASE}/{endpoint}?{q}")
+    if isinstance(res, dict) and res.get("_premium"):
+        return None
+    return res
+
+
+def fetch_company(ticker):
+    """Raccoglie tutte le risposte FMP necessarie per un ticker (API stable)."""
+    # il piano FMP gratuito limita 'limit' a 5 per i bilanci
+    return {
+        "income":    fmp("income-statement", symbol=ticker, period="annual", limit=5),
+        "balance":   fmp("balance-sheet-statement", symbol=ticker, period="annual", limit=5),
+        "cashflow":  fmp("cash-flow-statement", symbol=ticker, period="annual", limit=5),
+        "ev":        fmp("enterprise-values", symbol=ticker, period="annual", limit=5),
+        "estimates": fmp("analyst-estimates", symbol=ticker, period="annual", limit=10),
+        "profile":   fmp("profile", symbol=ticker),
+        "quote":     fmp("quote", symbol=ticker),
+    }
+
+
+def update_risk_free():
+    """Aggiorna il risk-free (Treasury 10Y) in market_params.json, se
+    l'endpoint è disponibile sul piano corrente. Fallisce in silenzio."""
+    mp_path = os.path.join(os.path.dirname(__file__), "market_params.json")
+    try:
+        data = fmp("treasury-rates", limit=1)
+        if not isinstance(data, list) or not data:
+            return
+        y10 = None
+        for k in ("year10", "10year", "year_10"):
+            if data[0].get(k) is not None:
+                y10 = float(data[0][k]) / 100.0
+                break
+        if y10 is None or not (0.005 <= y10 <= 0.10):
+            return
+        mp = json.load(open(mp_path, encoding="utf-8"))
+        mp["rf"] = round(y10, 4)
+        mp["updatedAt"] = datetime.date.today().isoformat()
+        json.dump(mp, open(mp_path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        print(f"Risk-free aggiornato: {y10:.2%} (Treasury 10Y)")
+    except Exception:
+        pass
+
+
+def fetch_news(ticker, limit=8):
+    """Ultime news del titolo (endpoint a pagamento: sul piano gratuito
+    risponde 402 e viene ignorato senza errori)."""
+    raw = fmp("news/stock", symbols=ticker, limit=limit)
+    if not isinstance(raw, list):
+        return []
+    out = []
+    for n in raw[:limit]:
+        out.append({
+            "title": (n.get("title") or "")[:220],
+            "date": (n.get("publishedDate") or n.get("date") or "")[:16],
+            "site": n.get("site") or n.get("publisher") or "",
+            "url": n.get("url") or "",
+            "text": (n.get("text") or "")[:280],
+        })
+    return out
+
+
+def assign_peers(companies):
+    """Associa a ogni società alcuni peer dello stesso settore, con i loro
+    multipli e CAGR, per la regressione della peer analysis."""
+    by_sector = {}
+    for t, c in companies.items():
+        sec = (c["sector"].split(" — ")[0] or "Other")
+        by_sector.setdefault(sec, []).append(t)
+
+    for t, c in companies.items():
+        sec = (c["sector"].split(" — ")[0] or "Other")
+        pool = [x for x in by_sector.get(sec, []) if x != t]
+        # ordina per vicinanza di dimensione (market cap)
+        cap = c["price"] * c["shares"]
+        pool.sort(key=lambda x: abs(companies[x]["price"] * companies[x]["shares"] - cap))
+        peers = []
+        for x in pool[:PEERS_PER_COMPANY]:
+            pc = companies[x]
+            fwd = lambda arr: _cagr(arr[3], arr[5], 2)
+            peers.append({
+                "name": pc["name"].split(" ")[0][:14],
+                "revCagr": round(fwd(pc["fin"]["revenues"]), 4),
+                "ebitdaCagr": round(fwd(pc["fin"]["ebitda"]), 4),
+                "epsCagr": round(fwd(pc["fin"]["netIncome"]), 4),
+                "evRev": pc["mult5"]["ltmEvRev"],
+                "evEbitda": pc["mult5"]["ltmEvEbitda"],
+                "pe": pc["mult5"]["ltmPe"],
+            })
+        c["peers"] = peers
+
+
+def _cagr(a, b, n):
+    if a and b and a > 0 and b > 0 and n > 0:
+        return (b / a) ** (1.0 / n) - 1.0
+    return 0.0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--limit", type=int, default=0, help="numero massimo di titoli")
+    ap.add_argument("--tickers", type=str, default="", help="lista ticker separati da virgola")
+    ap.add_argument("--sleep", type=float, default=0.25, help="pausa tra le richieste (s)")
+    ap.add_argument("--europe-only", action="store_true")
+    ap.add_argument("--us-only", action="store_true")
+    ap.add_argument("--fresh", action="store_true",
+                    help="riparte da zero (default: accumula sulle società già salvate)")
+    ap.add_argument("--add-new", action="store_true",
+                    help="scarica solo le società NON ancora salvate (per aggiungerne di nuove)")
+    ap.add_argument("--rotate", type=int, default=0,
+                    help="ogni giorno elabora una finestra rotante di N titoli (per l'aggiornamento quotidiano automatico)")
+    args = ap.parse_args()
+
+    if not API_KEY:
+        print("⚠️  Imposta la variabile d'ambiente FMP_API_KEY con la tua chiave.")
+        print('    export FMP_API_KEY="..."')
+        sys.exit(1)
+
+    update_risk_free()   # Treasury 10Y → market_params.json (se disponibile)
+
+    if args.tickers:
+        tickers = [t.strip() for t in args.tickers.split(",") if t.strip()]
+    else:
+        tickers = []
+        if not args.europe_only:
+            tickers += US_TICKERS
+        if not args.us_only:
+            tickers += EUROPE_TICKERS   # richiede piano a pagamento (free = solo USA)
+
+    # accumula sulle società già scaricate (utile col piano gratuito, che ha
+    # un limite giornaliero: così più run in giorni diversi si sommano)
+    companies = {}
+    if not args.fresh and os.path.exists(OUT):
+        try:
+            prev = json.load(open(OUT, encoding="utf-8"))
+            companies = prev.get("companies", prev) or {}
+            print(f"Riparto da {len(companies)} società già salvate (usa --fresh per azzerare).")
+        except Exception:
+            companies = {}
+
+    # --add-new: salta le società già salvate e scarica solo quelle NUOVE
+    # (così ogni giorno aggiungi titoli diversi senza rifare i vecchi)
+    if args.add_new:
+        tickers = [t for t in tickers if t not in companies]
+        print(f"Solo nuove: {len(tickers)} titoli non ancora presenti.")
+    # --rotate: finestra giornaliera che cicla su tutto l'universo nel tempo
+    # (aggiorna i prezzi esistenti e aggiunge i nuovi, restando nel budget free)
+    if args.rotate and tickers:
+        chunks = [tickers[i:i + args.rotate] for i in range(0, len(tickers), args.rotate)]
+        idx = datetime.date.today().toordinal() % len(chunks)
+        tickers = chunks[idx]
+        print(f"Rotazione giornaliera: finestra {idx + 1}/{len(chunks)} ({len(tickers)} titoli).")
+    if args.limit:
+        tickers = tickers[:args.limit]
+
+    # news già salvate (si accumulano come le società)
+    news = {}
+    if not args.fresh and os.path.exists(OUT):
+        try:
+            news = json.load(open(OUT, encoding="utf-8")).get("news", {}) or {}
+        except Exception:
+            news = {}
+
+    print(f"Elaboro {len(tickers)} titoli…\n")
+    ok, ko = 0, 0
+    for i, t in enumerate(tickers, 1):
+        print(f"[{i}/{len(tickers)}] {t}", end=" ")
+        try:
+            disp = t.split(".")[0]                 # simbolo mostrato (es. RACE)
+            company = transform(disp, fetch_company(t))
+            if company and company["fin"]["revenues"][2]:
+                companies[t] = company             # chiave = ticker completo (univoco)
+                items = fetch_news(t)              # endpoint premium: [] sul piano free
+                if items:
+                    news[t] = items
+                ok += 1
+                print(f"✓  rating input pronto" + (f" · {len(items)} news" if items else ""))
+            else:
+                ko += 1
+                print("—  dati insufficienti")
+        except Exception as e:
+            ko += 1
+            print(f"✗  {e}")
+        time.sleep(args.sleep)
+
+    print(f"\nAssocio i peer di settore…")
+    assign_peers(companies)
+
+    out = {
+        "generatedAt": datetime.datetime.now().isoformat(),
+        "source": "Financial Modeling Prep",
+        "count": len(companies),
+        "companies": companies,
+        "news": news,
+    }
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False)
+    # versione incorporabile via <script> (funziona anche aprendo con file://)
+    with open(OUT_JS, "w", encoding="utf-8") as f:
+        f.write("/* Generato da build/build.py — dati reali incorporati (per file://). Non modificare a mano. */\n")
+        f.write("window.TQ_DATA = ")
+        json.dump(out, f, ensure_ascii=False)
+        f.write(";\n")
+    print(f"\n✅ Scritto {os.path.abspath(OUT)}")
+    print(f"   e {os.path.abspath(OUT_JS)}")
+    print(f"   {ok} società OK · {ko} scartate")
+
+
+if __name__ == "__main__":
+    main()

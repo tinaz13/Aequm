@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TINAZ QUANT — Analisi Fondamentale e Valutazione Azionaria</title>
+<meta name="description" content="Analisi fondamentale completa: riclassifiche, rating, liquidità, multipli, peer analysis, WACC, DCF e giudizio finale.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+<!-- ===================== SIDEBAR ===================== -->
+<aside class="sidebar" id="sidebar">
+  <div class="side-top">
+    <div class="brand" id="brandHome">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M3 17L9 11L13 15L21 7" stroke="url(#gradLogo)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15 7H21V13" stroke="url(#gradLogo)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="gradLogo" x1="3" y1="17" x2="21" y2="7"><stop stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs>
+      </svg>
+      <span class="brand-name nav-label">TINAZ<span class="brand-thin">QUANT</span></span>
+    </div>
+    <button class="side-toggle" id="sideToggle" aria-label="Comprimi o espandi la barra laterale" title="Comprimi/espandi">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4v16M9 4h11M9 12h11M9 20h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <nav class="side-nav" id="sideNav" aria-label="Navigazione">
+    <button data-view="landing" class="active" title="Home">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 11L12 3L21 11V20a1 1 0 0 1-1 1H15V14H9v7H4a1 1 0 0 1-1-1V11z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span class="nav-label">Home</span>
+    </button>
+    <button data-view="allstocks" title="Tutte le aziende">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-6M21 19H3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="nav-label">Tutte le aziende</span>
+    </button>
+    <button data-view="watchlist" title="Watchlist">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span class="nav-label">Watchlist</span>
+      <span class="side-badge" id="watchCount"></span>
+    </button>
+    <button data-view="news" title="News">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h13a1 1 0 0 1 1 1v12a2 2 0 0 0 2 2M4 5v13a2 2 0 0 0 2 2h14M4 5a0 0 0 0 0 0 0M8 9h6M8 13h6M8 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="nav-label">News</span>
+    </button>
+  </nav>
+  <p class="side-note nav-label" id="sideNote">Dati reali (Financial Modeling Prep, valori in milioni).</p>
+</aside>
+
+<!-- ===================== CONTENUTO ===================== -->
+<div class="main-area">
+
+<!-- HOME / IN EVIDENZA -->
+<div id="landing" class="view">
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <h1 class="hero-title">The future of<br><span class="grad-text">quantitative investing.</span></h1>
+    <p class="hero-sub">Access the same types of financial metrics used by investment bankers and equity analysts.</p>
+  </section>
+
+  <section class="board">
+    <div class="board-head">
+      <h2 class="board-title">In evidenza</h2>
+      <div class="board-controls">
+        <div class="seg" id="boardSort" role="group" aria-label="Criterio">
+          <button data-sort="rating" class="active">Rating</button>
+          <button data-sort="upside">Upside</button>
+        </div>
+        <div class="seg" id="boardDir" role="group" aria-label="Mostra in alto">
+          <button data-dir="best" class="active">Migliori</button>
+          <button data-dir="worst">Peggiori</button>
+        </div>
+      </div>
+    </div>
+    <div class="board-grid" id="boardGrid"></div>
+    <p class="hero-note" id="dataNote">Dati reali (Financial Modeling Prep, valori in milioni).</p>
+  </section>
+</div>
+
+<!-- TUTTE LE AZIENDE -->
+<section id="allstocks" class="view allstocks hidden">
+  <div class="allstocks-head">
+    <h2 class="allstocks-title">Tutte le aziende</h2>
+    <span class="allstocks-count" id="allCount"></span>
+  </div>
+  <div class="allstocks-bar">
+    <div class="all-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="allSearch" type="text" placeholder="Cerca un'azienda…" autocomplete="off" aria-label="Cerca tra tutte le aziende">
+    </div>
+    <div class="seg" id="allSort" role="group" aria-label="Ordina">
+      <button data-sort="rating" class="active">Rating</button>
+      <button data-sort="upside">Upside</button>
+      <button data-sort="az">A-Z</button>
+    </div>
+  </div>
+  <div class="board-grid" id="allGrid"></div>
+</section>
+
+<!-- WATCHLIST -->
+<section id="watchlist" class="view allstocks hidden">
+  <div class="allstocks-head">
+    <h2 class="allstocks-title">Watchlist</h2>
+    <span class="allstocks-count" id="wlCount"></span>
+  </div>
+  <div class="allstocks-bar">
+    <p class="wl-hint">Tocca la stella <span class="star-inline">★</span> su un'azienda per aggiungerla o rimuoverla dai preferiti.</p>
+    <div class="seg" id="wlSort" role="group" aria-label="Ordina">
+      <button data-sort="rating" class="active">Rating</button>
+      <button data-sort="upside">Upside</button>
+      <button data-sort="az">A-Z</button>
+    </div>
+  </div>
+  <div class="board-grid" id="wlGrid"></div>
+</section>
+
+<!-- NEWS -->
+<section id="news" class="view allstocks hidden">
+  <div class="allstocks-head">
+    <h2 class="allstocks-title">News</h2>
+    <span class="allstocks-count" id="newsCount"></span>
+  </div>
+  <div class="allstocks-bar">
+    <div class="seg" id="newsFilter" role="group" aria-label="Filtro news">
+      <button data-nf="all" class="active">Tutte</button>
+      <button data-nf="watchlist">Watchlist</button>
+    </div>
+  </div>
+  <div id="newsList"></div>
+</section>
+
+<!-- DASHBOARD SOCIETÀ -->
+<main id="dashboard" class="view dashboard hidden">
+
+  <header class="co-header">
+    <div class="co-identity">
+      <div class="co-logo" id="coLogo">A</div>
+      <div>
+        <h2 class="co-name" id="coName">—</h2>
+        <div class="co-meta" id="coMeta">—</div>
+      </div>
+      <button class="watch-btn" id="coWatch" aria-label="Aggiungi alla watchlist">☆</button>
+    </div>
+    <div class="co-kpis" id="coKpis"></div>
+  </header>
+
+  <div class="section-nav-wrap">
+    <nav class="section-nav" id="sectionNav" aria-label="Sezioni analisi">
+      <button data-sec="sintesi" class="active">Sintesi</button>
+      <button data-sec="riclassifiche">Riclassifiche</button>
+      <button data-sec="business">Profilo di business</button>
+      <button data-sec="finanziario">Profilo finanziario</button>
+      <button data-sec="rating">Matrice del rating</button>
+      <button data-sec="liquidita">Liquidità</button>
+      <button data-sec="qualitativo">Mkt qualitativo</button>
+      <button data-sec="multipli">Multipli storici</button>
+      <button data-sec="peer">Peer analysis</button>
+      <button data-sec="wacc">WACC</button>
+      <button data-sec="dcf">DCF</button>
+    </nav>
+  </div>
+
+  <div id="sections"></div>
+
+  <footer class="footer">
+    <p>TINAZ QUANT · Modello di analisi fondamentale e valutazione azionaria · Non costituisce consulenza finanziaria.</p>
+  </footer>
+</main>
+
+</div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<script src="js/data.js"></script>
+<script src="js/companies-data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>
