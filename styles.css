@@ -649,6 +649,35 @@ h3 .info { margin-left: 8px; }
 /* sparkline (storico ~3 anni) nelle card dei segnali */
 .spark { display: block; width: 100%; height: 34px; margin-top: 10px; }
 .spark-cap { margin-top: 3px; font-size: 10.5px; color: var(--text-3); letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* regime crescita/inflazione: quadrante 2×2 */
+.quad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.quad {
+  padding: 14px 16px; border-radius: 13px;
+  background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+}
+.quad.active { background: linear-gradient(100deg, rgba(10,132,255,0.22), rgba(94,92,230,0.22)); border-color: var(--blue); }
+.quad-n { font-size: 15px; font-weight: 700; }
+.quad.active .quad-n { color: var(--blue); }
+.quad-s { margin-top: 3px; font-size: 12px; color: var(--text-3); }
+
+/* curva dei rendimenti */
+.curve-svg { display: block; width: 100%; max-width: 560px; height: auto; margin-top: 12px; }
+
+/* badge anticipatore/coincidente/ritardatario/mercato */
+.ind-tag {
+  display: inline-grid; place-items: center; width: 17px; height: 17px; flex-shrink: 0;
+  border-radius: 5px; font-size: 10px; font-weight: 800; line-height: 1;
+}
+.tag-A { background: rgba(48,209,88,0.16); color: var(--green); }
+.tag-C { background: rgba(10,132,255,0.16); color: var(--blue); }
+.tag-R { background: rgba(255,159,10,0.16); color: var(--orange); }
+.tag-M { background: rgba(255,255,255,0.10); color: var(--text-2); }
+.ind-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--text-3); }
+.ind-legend .li { display: flex; align-items: center; gap: 6px; }
+
+.asset-chg { font-size: 13px; font-weight: 700; margin-left: 6px; }
+.macro-credit { margin: 6px 4px 0; font-size: 11.5px; color: var(--text-3); }
 .ni-body { min-width: 0; }
 .ni-meta { font-size: 11.5px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .ni-meta b { color: var(--text-2); }

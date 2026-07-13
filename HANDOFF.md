@@ -95,6 +95,20 @@ motivazione, es. multipli su growth stock).
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0n. **(13/7/2026) Macro estesa col framework di "Global Macro Trading" (G. Gliner).**
+   Letto l'epub dalla libreria Apple Books (~/Library/Mobile Documents/…iBooks; NON DRM,
+   testo estraibile) e integrati i CONCETTI (non il testo, copyright) come blocchi FRED
+   in macro.py + renderMacro: (1) CURVA DEI RENDIMENTI 3M/2Y/5Y/10Y/30Y oggi vs 6 mesi
+   fa (DGS3MO/2/5/10/30), con 2s10s e verdetto irripidimento/appiattimento (grafico SVG
+   2 linee); (2) REGIME crescita×inflazione = quadrante 2×2 Goldilocks/Surriscaldamento/
+   Stagflazione/Raffreddamento (crescita=INDPRO a/a, inflaz=CPI a/a, direzione vs 6m) +
+   playbook storico per regime (REGIME_NOTES); (3) 4 CLASSI DI ATTIVO azioni/tassi/
+   valute/commodity (SP500/DGS10/DTWEXBGS/DCOILWTICO) con var 6m e sparkline; (4)
+   INDICATORI riorganizzati per tipo con badge A/C/R/M (anticipatore/coincidente/
+   ritardatario/mercato: PERMIT, ICSA, UMCSENT, INDPRO, PCOPPUSDM, T10YIE…). Tutti i "?"
+   e i testi tradotti EN. Nota di attribuzione in fondo (.macro-credit). Il libro resta
+   nella libreria, nessun testo copiato. Verificato: regime Surriscaldamento, curva in
+   appiattimento (2s10s 0,38 vs 0,68), 4 asset, 14 indicatori con badge, 0 errori.
 0m. **(13/7/2026) Watchlist assorbita in "Tutte le aziende"; News senza filtro.**
    Rimossa la vista Watchlist (sidebar, sezione #watchlist, renderWatchlist, wlSort/
    wlGrid/wlCount/watchCount) — al suo posto un selettore **Tutte / ★ Watchlist**

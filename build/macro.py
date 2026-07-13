@@ -80,6 +80,19 @@ def main():
     wti    = series("DCOILWTICO")  # petrolio WTI (giornaliero)
     hy     = series("BAMLH0A0HYM2")      # spread creditizio High Yield (OAS, giornaliero)
     recp   = series("RECPROUSM156N")     # probabilità di recessione USA (mensile)
+    # serie per curva dei rendimenti, regime, classi di attivo e indicatori
+    # (framework ispirato a "Global Macro Trading" di G. Gliner)
+    dgs3mo = series("DGS3MO")            # Treasury 3 mesi
+    dgs5   = series("DGS5")              # Treasury 5 anni
+    dgs30  = series("DGS30")             # Treasury 30 anni
+    dxy    = series("DTWEXBGS")          # dollaro USA (indice broad)
+    bei10  = series("T10YIE")            # inflazione attesa a 10 anni (breakeven TIPS)
+    indpro = series("INDPRO")            # produzione industriale (mensile, coincidente)
+    permit = series("PERMIT")            # permessi edilizi (mensile, anticipatore)
+    icsa   = series("ICSA")              # nuove richieste di sussidio (settimanale, anticipatore)
+    umich  = series("UMCSENT")           # fiducia dei consumatori Michigan (mensile)
+    copper = series("PCOPPUSDM")         # rame (mensile, "Dr. Copper")
+    sp500  = series("SP500")             # S&P 500 (giornaliero)
 
     # ---- indicatori derivati ----
     spread = last(t10y3m)
@@ -182,18 +195,83 @@ def main():
             "spark": spark([v for _, v in recp[-36:]]),
         })
 
-    def ind(label, v, unit="", dec=2):
-        return {"label": label, "value": (f"{v:.{dec}f}{unit}" if v is not None else "n.d.")}
+    # ---- curva dei rendimenti: oggi vs 6 mesi fa (cap. 9: steepening/flattening) ----
+    def at(s, back):                      # valore corrente e ~6 mesi fa (126 sedute / 6 mesi)
+        return last(s), (s[-(back + 1)][1] if len(s) > back else None)
+    curve = None
+    tenors = [("3M", dgs3mo, 126), ("2Y", dgs2, 126), ("5Y", dgs5, 126),
+              ("10Y", dgs10, 126), ("30Y", dgs30, 126)]
+    now_pts, prev_pts = [], []
+    for _, s, back in tenors:
+        n, p = at(s, back)
+        now_pts.append(round(n, 2) if n is not None else None)
+        prev_pts.append(round(p, 2) if p is not None else None)
+    if all(v is not None for v in now_pts):
+        s2s10_now = round(now_pts[3] - now_pts[1], 2)
+        s2s10_prev = round(prev_pts[3] - prev_pts[1], 2) if all(v is not None for v in prev_pts) else None
+        verdict = "stabile"
+        if s2s10_prev is not None:
+            if s2s10_now > s2s10_prev + 0.05: verdict = "in irripidimento"
+            elif s2s10_now < s2s10_prev - 0.05: verdict = "in appiattimento"
+        curve = {"labels": [t for t, _, _ in tenors], "now": now_pts, "prev": prev_pts,
+                 "s2s10_now": s2s10_now, "s2s10_prev": s2s10_prev, "verdict": verdict}
 
+    # ---- regime crescita/inflazione (cap. 12: leggere i dati per direzione) ----
+    regime = None
+    if len(indpro) >= 19 and cpi_yoy is not None and cpi_yoy_prev is not None:
+        g_now = (indpro[-1][1] / indpro[-13][1] - 1) * 100
+        g_prev = (indpro[-7][1] / indpro[-19][1] - 1) * 100
+        g_up = g_now > g_prev + 0.2
+        g_dn = g_now < g_prev - 0.2
+        i_up = cpi_yoy > cpi_yoy_prev + 0.2
+        g_dir = "su" if g_up else ("giù" if g_dn else "stabile")
+        i_dir = "su" if i_up else ("giù" if cpi_yoy < cpi_yoy_prev - 0.2 else "stabile")
+        # quadrante: crescita (su/non su) × inflazione (su/non su)
+        if not g_dn and not i_up:  name, quad = "Goldilocks", 0
+        elif not g_dn and i_up:    name, quad = "Surriscaldamento", 1
+        elif g_dn and i_up:        name, quad = "Stagflazione", 2
+        else:                      name, quad = "Raffreddamento", 3
+        regime = {"name": name, "quad": quad,
+                  "growth": {"yoy": round(g_now, 1), "dir": g_dir},
+                  "inflation": {"yoy": round(cpi_yoy, 1), "dir": i_dir}}
+
+    # ---- le quattro classi di attivo (cap. 4), con variazione 6 mesi ----
+    def asset(label, s, unit="", dec=1, pct_chg=True):
+        # valori numerici: la formattazione la fa il sito nella lingua attiva
+        n, p = at(s, 126)
+        if n is None: return None
+        chg = None
+        if p:
+            chg = (n / p - 1) * 100 if pct_chg else (n - p)
+        return {"label": label, "v": round(n, dec), "dec": dec, "unit": unit,
+                "chg": (round(chg, 2) if chg is not None else None), "chgPct": pct_chg,
+                "spark": spark([v for _, v in s[-756:]])}
+    assets = [a for a in [
+        asset("Azioni · S&P 500", sp500),
+        asset("Tassi · Treasury 10Y", dgs10, "%", 2, pct_chg=False),
+        asset("Valute · Dollaro (broad)", dxy, "", 1),
+        asset("Commodity · Petrolio WTI", wti, " $", 1),
+    ] if a]
+
+    def ind(label, v, unit="", dec=2, tag=""):
+        return {"label": label, "value": (f"{v:.{dec}f}{unit}" if v is not None else "n.d."), "tag": tag}
+
+    # tag: A = anticipatore, C = coincidente, R = ritardatario, M = mercato/attese
     indicators = [
-        ind("Treasury 10Y", last(dgs10), "%"),
-        ind("Treasury 2Y", last(dgs2), "%"),
-        ind("Spread 10Y−3M", spread, " pp"),
-        ind("CPI a/a", cpi_yoy, "%", 1),
-        ind("Disoccupazione", last(unrate), "%", 1),
-        ind("Fed funds", fed_now, "%"),
-        ind("VIX", last(vix), "", 1),
-        ind("Petrolio WTI", last(wti), " $", 1),
+        ind("Permessi edilizi", last(permit), "", 0, "A"),
+        ind("Sussidi disoccupazione", (last(icsa) / 1000 if last(icsa) is not None else None), "k", 0, "A"),
+        ind("Fiducia consumatori", last(umich), "", 1, "A"),
+        ind("Spread 10Y−3M", spread, " pp", 2, "A"),
+        ind("Produzione industriale", last(indpro), "", 1, "C"),
+        ind("Rame", last(copper), " $", 0, "C"),
+        ind("CPI a/a", cpi_yoy, "%", 1, "R"),
+        ind("Disoccupazione", last(unrate), "%", 1, "R"),
+        ind("Treasury 10Y", last(dgs10), "%", 2, "M"),
+        ind("Treasury 2Y", last(dgs2), "%", 2, "M"),
+        ind("Inflazione attesa 10Y", last(bei10), "%", 2, "M"),
+        ind("Fed funds", fed_now, "%", 2, "M"),
+        ind("VIX", last(vix), "", 1, "M"),
+        ind("Petrolio WTI", last(wti), " $", 1, "M"),
     ]
 
     out = {
@@ -203,6 +281,9 @@ def main():
         "phases": phases,
         "why": why,
         "signals": signals,
+        "curve": curve,
+        "regime": regime,
+        "assets": assets,
         "indicators": indicators,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

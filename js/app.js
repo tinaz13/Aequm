@@ -250,6 +250,26 @@
     "Fed funds": "Il tasso di interesse di riferimento fissato dalla Federal Reserve.",
     "VIX": "La volatilità attesa dell'S&P 500 nei prossimi 30 giorni: sotto 15 = calma, sopra 25 = paura.",
     "Petrolio WTI": "Prezzo del greggio americano: pesa su inflazione, costi delle imprese e consumi.",
+    _curva: "La curva mostra quanto rende un Treasury a ogni scadenza. Forma normale = sale verso destra. Se si appiattisce o si inverte, il mercato si aspetta tassi più bassi in futuro (rallentamento). Il confronto con 6 mesi fa mostra la direzione: irripidimento o appiattimento.",
+    _regime: "Il quadro macro si legge su due assi: la crescita accelera o frena? l'inflazione sale o scende? Le quattro combinazioni sono regimi diversi, e storicamente premiano attivi diversi. Qui crescita = produzione industriale a/a, inflazione = CPI a/a, direzione vs 6 mesi fa.",
+    _classi: "Il macro si gioca su quattro tavoli collegati: azioni, tassi, valute e commodity. Ogni storia macro (inflazione, Fed, petrolio…) si riflette in tutti e quattro: guardarli insieme dice se la narrativa è coerente.",
+    "Permessi edilizi": "Quante nuove costruzioni sono state autorizzate: l'edilizia è il settore più sensibile ai tassi, quindi reagisce per prima — anticipatore classico.",
+    "Sussidi disoccupazione": "Nuove richieste settimanali di sussidio: il termometro più rapido del mercato del lavoro. Se salgono per settimane, il lavoro si sta raffreddando.",
+    "Fiducia consumatori": "Sondaggio dell'Università del Michigan: consumatori pessimisti oggi tendono a consumare meno domani.",
+    "Produzione industriale": "L'output di fabbriche, miniere e utility: fotografa il ciclo mentre accade (coincidente).",
+    "Rame": "Entra ovunque — edilizia, reti, elettronica: la sua domanda riflette l'economia mondiale, per questo lo chiamano \"Dr. Copper\".",
+    "Inflazione attesa 10Y": "L'inflazione media che il mercato obbligazionario si aspetta per i prossimi 10 anni (breakeven dei TIPS). Se sale, il lavoro della Fed non è finito.",
+    "Azioni · S&P 500": "L'indice azionario guida del mondo: sconta crescita degli utili e livello dei tassi.",
+    "Tassi · Treasury 10Y": "Il prezzo del denaro a lungo termine: quando sale comprime i multipli azionari e frena l'edilizia.",
+    "Valute · Dollaro (broad)": "Il dollaro pesato sugli scambi: quando è forte le condizioni si stringono per tutto il mondo (materie prime e debito emergente costano di più).",
+    "Commodity · Petrolio WTI": "L'energia è il collegamento più diretto tra geopolitica e inflazione.",
+  };
+  // playbook per regime (regolarità storiche di massima, non consigli)
+  const REGIME_NOTES = {
+    "Goldilocks": "Crescita senza pressioni sui prezzi: storicamente il regime migliore per le azioni — la banca centrale può stare ferma e i multipli respirano.",
+    "Surriscaldamento": "Crescita con inflazione in salita: la banca centrale è costretta alla stretta. Storicamente reggono meglio ciclici e commodity, mentre i multipli si comprimono.",
+    "Stagflazione": "Crescita che frena con inflazione alta: il regime peggiore, azioni e obbligazioni soffrono insieme. Storicamente contano energia, pricing power e cassa.",
+    "Raffreddamento": "Crescita e inflazione in discesa: spazio per tagli dei tassi. Le obbligazioni ne beneficiano; per le azioni dipende da quanto l'atterraggio è morbido.",
   };
   function renderMacro() {
     const box = $("#macroBody");
@@ -287,8 +307,62 @@
         <div class="sig-note">${s.note}</div>
         ${sparkSVG(s.spark)}
       </div>`).join("")}</div>`;
-    const inds = `<div class="dg-snap macro-inds">${(M.indicators || []).map(i =>
-      `<div class="dgs"><span class="dgs-n">${i.label}</span><b>${i.value}</b>${info(i.label)}</div>`).join("")}</div>`;
+    // ---- curva dei rendimenti: oggi vs 6 mesi fa ----
+    let curveCard = "";
+    if (M.curve) {
+      const c = M.curve, W = 440, H = 160, pL = 38, pB = 22, pT = 10, pR = 14;
+      const all = c.now.concat(c.prev.filter(v => v != null));
+      const min = Math.min(...all) - 0.15, max = Math.max(...all) + 0.15, span = max - min;
+      const X = i => pL + i * (W - pL - pR) / (c.labels.length - 1);
+      const Y = v => pT + (H - pT - pB) * (1 - (v - min) / span);
+      const line = (pts, color, dash) =>
+        `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="4 4"' : ""}/>` +
+        pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="2.6" fill="${color}"/>`).join("");
+      const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 5}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${l}</text>`).join("");
+      const ylab = [min + 0.15, max - 0.15].map(v => `<text x="${pL - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${fmtN(v, 1)}%</text>`).join("");
+      const vClass = c.verdict === "in irripidimento" ? "pos" : (c.verdict === "in appiattimento" ? "neg" : "muted");
+      curveCard = `<div class="card"><h3>Curva dei rendimenti (USA)${info("_curva")}</h3>
+        <div class="card-sub"><span>2s10s oggi:</span> <b>${fmtN(c.s2s10_now, 2)} pp</b>${c.s2s10_prev != null ? ` · <span>6 mesi fa:</span> <b>${fmtN(c.s2s10_prev, 2)}</b>` : ""} · <b class="${vClass}">${c.verdict}</b></div>
+        <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${ylab}${xlab}${line(c.prev, "#6e6e73", true)}${line(c.now, "#0a84ff", false)}</svg>
+        <div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span><span>oggi</span></span><span class="li"><span class="sw" style="background:#6e6e73"></span><span>6 mesi fa</span></span></div></div>`;
+    }
+    // ---- regime crescita/inflazione (quadrante) ----
+    let regimeCard = "";
+    if (M.regime) {
+      const r = M.regime;
+      const quads = [
+        { n: "Goldilocks", sub: "crescita ↑ · inflazione ↓" },
+        { n: "Surriscaldamento", sub: "crescita ↑ · inflazione ↑" },
+        { n: "Stagflazione", sub: "crescita ↓ · inflazione ↑" },
+        { n: "Raffreddamento", sub: "crescita ↓ · inflazione ↓" },
+      ];
+      const grid = `<div class="quad-grid">${quads.map((q, i) => `
+        <div class="quad ${i === r.quad ? "active" : ""}"><div class="quad-n">${q.n}</div><div class="quad-s">${q.sub}</div></div>`).join("")}</div>`;
+      const dirWord = d => d === "su" ? "in salita" : (d === "giù" ? "in discesa" : "stabile");
+      regimeCard = `<div class="card"><h3>Regime crescita / inflazione${info("_regime")}</h3>
+        <div class="card-sub"><span>Produzione industriale a/a:</span> <b>${fmtN(r.growth.yoy, 1)}%</b> (<span>${dirWord(r.growth.dir)}</span>) · <span>CPI a/a:</span> <b>${fmtN(r.inflation.yoy, 1)}%</b> (<span>${dirWord(r.inflation.dir)}</span>)</div>
+        ${grid}
+        ${REGIME_NOTES[r.name] ? `<p class="dg-p" style="margin-top:14px">${REGIME_NOTES[r.name]}</p>` : ""}</div>`;
+    }
+    // ---- le quattro classi di attivo ----
+    let assetsCard = "";
+    if (M.assets && M.assets.length) {
+      assetsCard = `<div class="card"><h3>Le quattro classi di attivo${info("_classi")}</h3>
+        <div class="card-sub">Azioni, tassi, valute e commodity: la stessa storia macro vista da quattro angoli (variazione su 6 mesi)</div>
+        <div class="sig-grid">${M.assets.map(a => {
+          const chg = a.chg != null ? (a.chg >= 0 ? "+" : "") + fmtN(a.chg, a.chgPct ? 1 : 2) + (a.chgPct ? "%" : " pp") : "";
+          return `<div class="sig-card">
+            <div class="sig-top"><span class="sig-label">${a.label}</span>${info(a.label)}</div>
+            <div class="sig-value">${fmtN(a.v, a.dec)}${a.unit} ${chg ? `<span class="asset-chg ${a.chg >= 0 ? "pos" : "neg"}">${chg}</span>` : ""}</div>
+            ${sparkSVG(a.spark)}
+          </div>`;
+        }).join("")}</div></div>`;
+    }
+    const TAGS = { A: "anticipatore", C: "coincidente", R: "ritardatario", M: "mercato / attese" };
+    const inds = `<div class="ind-legend">${Object.entries(TAGS).map(([k, v]) =>
+        `<span class="li"><span class="ind-tag tag-${k}">${k}</span><span>${v}</span></span>`).join("")}</div>
+      <div class="dg-snap macro-inds">${(M.indicators || []).map(i =>
+      `<div class="dgs">${i.tag ? `<span class="ind-tag tag-${i.tag}">${i.tag}</span>` : ""}<span class="dgs-n">${i.label}</span><b>${i.value}</b>${info(i.label)}</div>`).join("")}</div>`;
     // contesto del giorno: l'articolo del recap Bloomberg già importato
     // (in italiano usa la traduzione fatta in pipeline, se presente)
     const dig = ((window.TQ_NEWS || {})._market || []).filter(d => d && d.subject)[0];
@@ -309,9 +383,13 @@
       <div class="card"><h3>Fase del ciclo economico (USA)${info("_fase")}</h3>
         <div class="card-sub">${M.why || ""} — classificazione euristica dai segnali qui sotto, non una previsione.</div>
         ${track}${signals}</div>
+      ${regimeCard}
+      ${curveCard}
+      ${assetsCard}
       <div class="card"><h3>Indicatori</h3>
         <div class="card-sub">Fonte FRED (Federal Reserve di St. Louis), aggiornati ogni giorno</div>${inds}</div>
-      ${note}${ctx}`;
+      ${note}${ctx}
+      <p class="macro-credit">Struttura ispirata al framework di <i>Global Macro Trading</i> (G. Gliner, Bloomberg Financial).</p>`;
   }
   const macroEl = document.getElementById("macro");
   if (macroEl) macroEl.addEventListener("click", e => {

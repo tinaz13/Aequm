@@ -492,6 +492,83 @@
       "Expected S&P 500 volatility over the next 30 days: below 15 = calm, above 25 = fear.",
     "Prezzo del greggio americano: pesa su inflazione, costi delle imprese e consumi.":
       "Price of US crude oil: it weighs on inflation, corporate costs and consumption.",
+
+    // -- Macro: curva, regime, classi di attivo, badge --
+    "Curva dei rendimenti (USA)": "Yield curve (US)",
+    "2s10s oggi:": "2s10s today:",
+    "6 mesi fa:": "6 months ago:",
+    "in irripidimento": "steepening",
+    "in appiattimento": "flattening",
+    "oggi": "today",
+    "6 mesi fa": "6 months ago",
+    "Regime crescita / inflazione": "Growth / inflation regime",
+    "Surriscaldamento": "Overheating",
+    "Stagflazione": "Stagflation",
+    "Raffreddamento": "Cooling",
+    "crescita ↑ · inflazione ↓": "growth ↑ · inflation ↓",
+    "crescita ↑ · inflazione ↑": "growth ↑ · inflation ↑",
+    "crescita ↓ · inflazione ↑": "growth ↓ · inflation ↑",
+    "crescita ↓ · inflazione ↓": "growth ↓ · inflation ↓",
+    "Produzione industriale a/a:": "Industrial production YoY:",
+    "CPI a/a:": "CPI YoY:",
+    "in salita": "rising",
+    "in discesa": "falling",
+    "stabile": "stable",
+    "Le quattro classi di attivo": "The four asset classes",
+    "Azioni, tassi, valute e commodity: la stessa storia macro vista da quattro angoli (variazione su 6 mesi)":
+      "Equities, rates, FX and commodities: the same macro story from four angles (6-month change)",
+    "Azioni · S&P 500": "Equities · S&P 500",
+    "Tassi · Treasury 10Y": "Rates · 10Y Treasury",
+    "Valute · Dollaro (broad)": "FX · US Dollar (broad)",
+    "Commodity · Petrolio WTI": "Commodities · WTI crude",
+    "anticipatore": "leading",
+    "coincidente": "coincident",
+    "ritardatario": "lagging",
+    "mercato / attese": "market / expectations",
+    "Permessi edilizi": "Building permits",
+    "Sussidi disoccupazione": "Jobless claims",
+    "Fiducia consumatori": "Consumer confidence",
+    "Produzione industriale": "Industrial production",
+    "Rame": "Copper",
+    "Inflazione attesa 10Y": "10Y expected inflation",
+    // spiegazioni "?" nuove
+    "La curva mostra quanto rende un Treasury a ogni scadenza. Forma normale = sale verso destra. Se si appiattisce o si inverte, il mercato si aspetta tassi più bassi in futuro (rallentamento). Il confronto con 6 mesi fa mostra la direzione: irripidimento o appiattimento.":
+      "The curve shows the yield of a Treasury at each maturity. Normal shape = rising to the right. If it flattens or inverts, the market expects lower rates ahead (slowdown). The comparison with 6 months ago shows the direction: steepening or flattening.",
+    "Il quadro macro si legge su due assi: la crescita accelera o frena? l'inflazione sale o scende? Le quattro combinazioni sono regimi diversi, e storicamente premiano attivi diversi. Qui crescita = produzione industriale a/a, inflazione = CPI a/a, direzione vs 6 mesi fa.":
+      "The macro picture reads on two axes: is growth accelerating or braking? is inflation rising or falling? The four combinations are different regimes, and they have historically rewarded different assets. Here growth = industrial production YoY, inflation = CPI YoY, direction vs 6 months ago.",
+    "Il macro si gioca su quattro tavoli collegati: azioni, tassi, valute e commodity. Ogni storia macro (inflazione, Fed, petrolio…) si riflette in tutti e quattro: guardarli insieme dice se la narrativa è coerente.":
+      "Macro plays out on four connected tables: equities, rates, FX and commodities. Every macro story (inflation, the Fed, oil…) reflects across all four: watching them together tells you whether the narrative is consistent.",
+    "Quante nuove costruzioni sono state autorizzate: l'edilizia è il settore più sensibile ai tassi, quindi reagisce per prima — anticipatore classico.":
+      "How many new constructions were authorized: housing is the most rate-sensitive sector, so it reacts first — a classic leading indicator.",
+    "Nuove richieste settimanali di sussidio: il termometro più rapido del mercato del lavoro. Se salgono per settimane, il lavoro si sta raffreddando.":
+      "Weekly new unemployment claims: the fastest thermometer of the labor market. If they rise for weeks, the job market is cooling.",
+    "Sondaggio dell'Università del Michigan: consumatori pessimisti oggi tendono a consumare meno domani.":
+      "University of Michigan survey: pessimistic consumers today tend to spend less tomorrow.",
+    "L'output di fabbriche, miniere e utility: fotografa il ciclo mentre accade (coincidente).":
+      "The output of factories, mines and utilities: it photographs the cycle as it happens (coincident).",
+    "Entra ovunque — edilizia, reti, elettronica: la sua domanda riflette l'economia mondiale, per questo lo chiamano \"Dr. Copper\".":
+      "It goes into everything — construction, grids, electronics: its demand mirrors the world economy, which is why it's called \"Dr. Copper\".",
+    "L'inflazione media che il mercato obbligazionario si aspetta per i prossimi 10 anni (breakeven dei TIPS). Se sale, il lavoro della Fed non è finito.":
+      "The average inflation the bond market expects over the next 10 years (TIPS breakeven). If it rises, the Fed's job isn't done.",
+    "L'indice azionario guida del mondo: sconta crescita degli utili e livello dei tassi.":
+      "The world's benchmark equity index: it prices earnings growth and the level of rates.",
+    "Il prezzo del denaro a lungo termine: quando sale comprime i multipli azionari e frena l'edilizia.":
+      "The price of long-term money: when it rises it compresses equity multiples and slows housing.",
+    "Il dollaro pesato sugli scambi: quando è forte le condizioni si stringono per tutto il mondo (materie prime e debito emergente costano di più).":
+      "The trade-weighted dollar: when it's strong, conditions tighten for the whole world (commodities and emerging-market debt get more expensive).",
+    "L'energia è il collegamento più diretto tra geopolitica e inflazione.":
+      "Energy is the most direct link between geopolitics and inflation.",
+    // playbook per regime
+    "Crescita senza pressioni sui prezzi: storicamente il regime migliore per le azioni — la banca centrale può stare ferma e i multipli respirano.":
+      "Growth without price pressures: historically the best regime for equities — the central bank can stay put and multiples breathe.",
+    "Crescita con inflazione in salita: la banca centrale è costretta alla stretta. Storicamente reggono meglio ciclici e commodity, mentre i multipli si comprimono.":
+      "Growth with rising inflation: the central bank is forced to tighten. Cyclicals and commodities have historically held up best, while multiples compress.",
+    "Crescita che frena con inflazione alta: il regime peggiore, azioni e obbligazioni soffrono insieme. Storicamente contano energia, pricing power e cassa.":
+      "Braking growth with high inflation: the worst regime — equities and bonds suffer together. Historically what matters is energy, pricing power and cash.",
+    "Crescita e inflazione in discesa: spazio per tagli dei tassi. Le obbligazioni ne beneficiano; per le azioni dipende da quanto l'atterraggio è morbido.":
+      "Growth and inflation falling: room for rate cuts. Bonds benefit; for equities it depends on how soft the landing is.",
+    "Struttura ispirata al framework di": "Structure inspired by the framework of",
+    "(G. Gliner, Bloomberg Financial).": "(G. Gliner, Bloomberg Financial).",
     "Crescita e occupazione tengono: i multipli storici tendono a essere affidabili e le stime degli analisti realistiche. Il rischio principale è pagare troppo: guarda l'upside, non l'entusiasmo.":
       "Growth and employment are holding: historical multiples tend to be reliable and analyst estimates realistic. The main risk is overpaying: look at the upside, not the enthusiasm.",
     "Curva invertita o Fed restrittiva: storicamente i multipli comprimono. Dai più peso al DCF che ai multipli storici e privilegia bilanci solidi (leva bassa, liquidità ampia).":
