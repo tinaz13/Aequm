@@ -495,6 +495,7 @@
 
     // -- Macro: curva, regime, classi di attivo, badge --
     "Curva dei rendimenti (USA)": "Yield curve (US)",
+    "Scadenza": "Maturity",
     "2s10s oggi:": "2s10s today:",
     "6 mesi fa:": "6 months ago:",
     "in irripidimento": "steepening",

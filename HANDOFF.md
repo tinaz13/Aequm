@@ -95,6 +95,16 @@ motivazione, es. multipli su growth stock).
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0p. **(13/7/2026) Allineamento colonne Riclassifiche + buchi Macro.**
+   (1) Le 5 tabelle Riclassifiche (ce/sp/rf/cred/mkt) erano `<table>` separate con
+   larghezze auto → colonne non allineate tra loro. tbl(head,rows,fixed=true) ora
+   genera un colgroup (c-lab/c-num×N/c-cagr×2) + `table-layout:fixed` → colonne
+   identiche in tutte le tabelle (verificato: stessi left px). NB: la proj DCF resta
+   auto (colonne diverse). (2) Macro: `.sig-grid` da grid a flex (`.sig-card{flex:1 1
+   240px}`) → l'ultima riga si allarga, niente più celle vuote nere (i 6 segnali ora
+   3+3). (3) La card Curva dei rendimenti aveva il grafico stretto a sx e nero a dx →
+   ora `.curve-layout` affianca al grafico una tabella Scadenza/oggi/6 mesi fa/Δ
+   (riempie e aggiunge valore). i18n: +Scadenza→Maturity. Verificato IT+EN, 0 errori.
 0o. **(13/7/2026) Macro: fix sparkline + recap "La lettura di oggi".**
    (1) Sparkline allineati in fondo alle sig-card (display:flex column + .spark-wrap
    margin-top:auto): via i "buchi" di spazio sotto le card con testo corto. (2) Nuovo

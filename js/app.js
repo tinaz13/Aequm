@@ -421,9 +421,15 @@
       const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 5}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${l}</text>`).join("");
       const ylab = [min + 0.15, max - 0.15].map(v => `<text x="${pL - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${fmtN(v, 1)}%</text>`).join("");
       const vClass = c.verdict === "in irripidimento" ? "pos" : (c.verdict === "in appiattimento" ? "neg" : "muted");
+      const chgCell = (n, p) => { const d = (n != null && p != null) ? n - p : null; return d == null ? "" : `<span class="${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "+" : ""}${fmtN(d, 2)}</span>`; };
+      const rows = c.labels.map((l, i) =>
+        `<tr><td>${l}</td><td><b>${c.now[i] != null ? fmtN(c.now[i], 2) + "%" : "—"}</b></td><td>${c.prev[i] != null ? fmtN(c.prev[i], 2) + "%" : "—"}</td><td>${chgCell(c.now[i], c.prev[i])}</td></tr>`).join("");
       curveCard = `<div class="card"><h3>Curva dei rendimenti (USA)${info("_curva")}</h3>
         <div class="card-sub"><span>2s10s oggi:</span> <b>${fmtN(c.s2s10_now, 2)} pp</b>${c.s2s10_prev != null ? ` · <span>6 mesi fa:</span> <b>${fmtN(c.s2s10_prev, 2)}</b>` : ""} · <b class="${vClass}">${c.verdict}</b></div>
-        <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${ylab}${xlab}${line(c.prev, "#6e6e73", true)}${line(c.now, "#0a84ff", false)}</svg>
+        <div class="curve-layout">
+          <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${ylab}${xlab}${line(c.prev, "#6e6e73", true)}${line(c.now, "#0a84ff", false)}</svg>
+          <table class="curve-tbl"><thead><tr><th>Scadenza</th><th>oggi</th><th>6 mesi fa</th><th>Δ</th></tr></thead><tbody>${rows}</tbody></table>
+        </div>
         <div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span><span>oggi</span></span><span class="li"><span class="sw" style="background:#6e6e73"></span><span>6 mesi fa</span></span></div></div>`;
     }
     // ---- regime crescita/inflazione (quadrante) ----
@@ -753,14 +759,22 @@
   // ============================================================
   // Table helper
   // ============================================================
-  function tbl(head, rows) {
+  function tbl(head, rows, fixed) {
+    // fixed=true: colonne a larghezza fissa uguale (label + N-3 valori + 2 CAGR),
+    // così tabelle diverse della stessa sezione allineano perfettamente le colonne
+    let colgroup = "", tcls = "tbl";
+    if (fixed) {
+      tcls = "tbl tbl-fixed";
+      colgroup = "<colgroup>" + head.map((_, i) =>
+        `<col class="${i === 0 ? "c-lab" : i >= head.length - 2 ? "c-cagr" : "c-num"}">`).join("") + "</colgroup>";
+    }
     const thead = `<thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead>`;
     const tbody = `<tbody>${rows.map(r => {
       if (r.section) return `<tr class="row-section"><td colspan="${head.length}">${r.section}</td></tr>`;
       const c = r.cls || "";
       return `<tr class="${c}">${r.cells.map((x, i) => `<td class="${r.cellCls && r.cellCls[i] ? r.cellCls[i] : ""}">${x}</td>`).join("")}</tr>`;
     }).join("")}</tbody>`;
-    return `<div class="tbl-wrap"><table class="tbl">${thead}${tbody}</table></div>`;
+    return `<div class="tbl-wrap"><table class="${tcls}">${colgroup}${thead}${tbody}</table></div>`;
   }
 
   const scoreColor = (v, max) => {
@@ -966,6 +980,7 @@
     const c = D.company, f = c.fin, r = D.r;
     const Y = r.years;
     const head = ["Eur/USD mln", ...Y.map((y, i) => i >= 3 ? y + "E" : y), "CAGR 17-19", "CAGR stime"];
+    const rtbl = rows => tbl(head, rows, true);   // colonne fisse allineate tra le tabelle
     const rowN = (label, arr, fmt = fmtM, extra = ["", ""]) => ({
       cells: [label, ...arr.map((v, i) => fmt(v)), ...extra],
       cellCls: ["row-head", "", "", "", "est", "est", "est", "", ""],
@@ -976,7 +991,7 @@
       cellCls: ["", ...arr.map(v => colored ? cls(v) : ""), "", ""],
     });
 
-    const ce = tbl(head, [
+    const ce = rtbl([
       { section: "Conto Economico" },
       rowN("Ricavi", f.revenues, fmtM, [fmtP(r.cagrRev), fmtP(r.cagrRevFwd)]),
       rowP("variaz. a/a %", r.revGrowth, true),
@@ -992,7 +1007,7 @@
       rowP("% su ricavi", r.niMargin),
     ]);
 
-    const sp = tbl(head, [
+    const sp = rtbl([
       { section: "Stato Patrimoniale" },
       rowN("Patrimonio Netto di Gruppo", f.equity),
       { cells: ["   vs Capitalizzazione di mercato", ...r.mktCap.map(fmtM), "n.d.", "n.d.", "n.d.", "", ""], cls: "row-sub" },
@@ -1007,7 +1022,7 @@
       { cells: ["Capitale Investito Netto (Totale Fonti)", ...r.cin.map(fmtM), "", ""], cls: "row-total" },
     ]);
 
-    const rf = tbl(head, [
+    const rf = rtbl([
       { section: "Rendiconto Finanziario" },
       rowN("Funds from Operations (FFO)", f.ffo),
       rowN("Variazione del Capitale Circolante", f.deltaWC),
@@ -1019,7 +1034,7 @@
       { cells: ["Variazione Posizione Finanziaria Netta", ...r.deltaPfn.map(fmtM), "", ""], cls: "row-total" },
     ]);
 
-    const cred = tbl(head, [
+    const cred = rtbl([
       { section: "Indici di credito" },
       { cells: ["Return on Assets (ROA = Ebit/CIN)", ...r.roa.map(v => fmtP(v)), "", ""] },
       { cells: ["Ebitda/Oneri Fin. Lordi (Coverage)", ...r.coverage.map(v => fmtX(v)), "", ""] },
@@ -1031,7 +1046,7 @@
       { cells: ["PFN/Capitale Investito Netto", ...r.pfnCin.map(v => fmtP(v)), "", ""] },
     ]);
 
-    const mkt = tbl(head, [
+    const mkt = rtbl([
       { section: "Indici di mercato" },
       { cells: ["Enterprise Value/Ebitda", ...r.evEbitda.map(v => fmtX(v)), "", ""] },
       { cells: ["Utile per azione (EPS)", ...r.eps.map(v => fmtN(v, 2)), "", ""] },
