@@ -19,7 +19,10 @@
     window.TQ_NEWS = (raw && raw.news) || {};
     const when = raw && raw.generatedAt ? new Date(raw.generatedAt) : null;
     const n = Object.keys(companies).length;
-    setNote(`${n.toLocaleString("it-IT")} società · dati reali${when ? " aggiornati il " + when.toLocaleDateString("it-IT") : ""} (Financial Modeling Prep, valori in milioni).`);
+    const loc = window.TQ_LOCALE || "it-IT";
+    setNote(window.TQ_LANG === "en"
+      ? `${n.toLocaleString(loc)} companies · real data${when ? " updated on " + when.toLocaleDateString(loc) : ""} (Financial Modeling Prep, values in millions).`
+      : `${n.toLocaleString(loc)} società · dati reali${when ? " aggiornati il " + when.toLocaleDateString(loc) : ""} (Financial Modeling Prep, valori in milioni).`);
     return true;
   };
 

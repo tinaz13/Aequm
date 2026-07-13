@@ -511,7 +511,32 @@ const Engine = (() => {
     };
     if (inLoss) out.mult = { ok: false, reason: "società in perdita: multipli non applicabili" };
     else if (fwdCagr > 0.25) out.mult = { ok: false, reason: "growth stock (CAGR atteso " + Math.round(fwdCagr * 100) + "%): i multipli storici sono fuorvianti" };
+    // de-rating strutturale: se il titolo tratta a meno della METÀ del multiplo di
+    // riferimento, la convergenza assunta dai metodi relativi è quasi sempre
+    // fuorviante (il mercato ha ri-prezzato il titolo): resta il DCF (valore intrinseco)
+    const xfmt = v => String(v.toFixed(1)).replace(".", ",") + "x";
+    const pfnNow = f.stDebt[2] + f.ltDebt[2] - f.cash[2] - f.stInv[2];
+    const evNow = c.price * c.shares + pfnNow;
+    const peNowF = f.netIncome[3] > 0 ? c.price / (f.netIncome[3] / c.shares) : NaN;    // NTM P/E corrente
+    const evEbNowF = f.ebitda[3] > 0 && evNow > 0 ? evNow / f.ebitda[3] : NaN;          // NTM EV/Ebitda corrente
+    const histPe = avg([c.mult5 && c.mult5.ntmPe, c.mult3 && c.mult3.ntmPe].filter(isNum));
+    const histEv = avg([c.mult5 && c.mult5.ntmEvEbitda, c.mult3 && c.mult3.ntmEvEbitda].filter(isNum));
+    const ratios = [];
+    if (isNum(peNowF) && peNowF > 0 && isNum(histPe) && histPe > 0) ratios.push({ label: "NTM P/E", now: peNowF, hist: histPe });
+    if (isNum(evEbNowF) && evEbNowF > 0 && isNum(histEv) && histEv > 0) ratios.push({ label: "NTM EV/Ebitda", now: evEbNowF, hist: histEv });
+    const worst = ratios.filter(x => x.now / x.hist < 0.5).sort((a, b) => a.now / a.hist - b.now / b.hist)[0];
+    if (out.mult.ok && worst)
+      out.mult = { ok: false, reason: "de-rating strutturale: " + worst.label + " corrente " + xfmt(worst.now) + " vs media storica " + xfmt(worst.hist) + " — mean reversion fuorviante" };
     if ((c.peers || []).length < 3) out.peer = { ok: false, reason: "comparabili insufficienti (" + (c.peers || []).length + " peer)" };
+    const peerMult = peer && peer.regEbitda && peer.regEbitda.targetMult;
+    if (out.peer.ok && isNum(evEbNowF) && evEbNowF > 0 && isNum(peerMult) && peerMult > 0 && evEbNowF / peerMult < 0.5)
+      out.peer = { ok: false, reason: "de-rating specifico: EV/Ebitda corrente " + xfmt(evEbNowF) + " vs " + xfmt(peerMult) + " implicito dalla retta dei peer — confronto fuorviante" };
+    // un target nullo o negativo (es. PFN che supera l'EV implicito) non è un prezzo:
+    // va escluso come "non calcolabile", non mediato con gli altri metodi
+    if (out.mult.ok && (!isNum(mult.target) || mult.target <= 0))
+      out.mult = { ok: false, reason: "target non calcolabile (valore implicito negativo)" };
+    if (out.peer.ok && (!isNum(peer.target) || peer.target <= 0))
+      out.peer = { ok: false, reason: "target non calcolabile (la PFN supera l'EV implicito dai peer)" };
     if (!isNum(dcf.fair) || dcf.fair <= 0) out.dcf = { ok: false, reason: "DCF non calcolabile con le ipotesi correnti" };
     // esclusione outlier: target che devia >75% dalla mediana dei metodi validi
     const vals = [["mult", mult.target], ["peer", peer.target], ["dcf", dcf.fair]]

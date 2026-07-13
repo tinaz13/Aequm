@@ -18,15 +18,26 @@ Ogni società richiede **7 richieste** (income, balance, cashflow, enterprise
 values, estimates, profile, quote).
 
 ### Limiti del piano GRATUITO (importante)
-- **Solo società USA**: i bilanci dei titoli europei rispondono HTTP 402
-  (servono un piano a pagamento). Con la chiave free lo script scarica solo la
-  lista `US_TICKERS` (le europee vengono saltate automaticamente).
-- **250 richieste/giorno** + limiti di frequenza a raffica: in un singolo run
-  si riescono a scaricare realisticamente **~15-25 società USA**.
-- Massimo **5 anni** di storico per bilancio (già impostato).
+- **Solo alcuni simboli USA**: il free non è limitato dal *volume* ma da un
+  *whitelist per simbolo*. Sondando i 114 `US_TICKERS` (7/7/2026) solo **44**
+  restituiscono i bilanci; gli altri **70 rispondono HTTP 402** su ogni endpoint
+  tranne `profile`. Anche tutte le europee sono 402. **Non si aggira** con
+  pause/retry: serve il piano a pagamento.
+- **`premium_locked.json`** (auto-generato): lo script prova prima il conto
+  economico e, se è premium, **salta le altre 6 chiamate** e memorizza il simbolo
+  come bloccato; nelle run successive lo **salta del tutto** (0 quota sprecata).
+  Ogni **30 giorni** lo ricontrolla → se attivi un piano a pagamento i simboli
+  rientrano da soli. `--tickers` espliciti ignorano la lista (li prova comunque).
+- **250 richieste/giorno**; con i premium saltati, `--rotate 22` copre i 44 free
+  in ~2 giorni entro il budget. Massimo **5 anni** di storico per bilancio.
 
 Grazie all'accumulo (vedi `--fresh`), puoi lanciare lo script in **giorni
 diversi** per sommare via via nuove società senza perdere quelle già salvate.
+
+### Dati macro (vista "Macro")
+`macro.py` scarica le serie FRED via CSV pubblico (`fredgraph.csv`, nessuna chiave
+richiesta) e classifica la fase del ciclo con regole trasparenti; gira ogni giorno
+da `refresh_daily.sh`. Le news usano `news_email.py` (vedi HANDOFF §7).
 
 ### Piano a pagamento (Starter/Premium)
 Sblocca le **società europee**, l'universo completo e limiti molto più alti:

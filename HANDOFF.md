@@ -1,6 +1,6 @@
 # TINAZ QUANT — Handoff
 
-Documento per riprendere il progetto in una nuova sessione. Ultimo aggiornamento: 6 luglio 2026.
+Documento per riprendere il progetto in una nuova sessione. Ultimo aggiornamento: 7 luglio 2026.
 
 ---
 
@@ -31,10 +31,16 @@ js/companies-data.js       DATI REALI incorporati (window.TQ_DATA) — generato 
 js/engine.js               MOTORE: tutte le formule del metodo (computeAll)
 js/app.js                  UI: rendering sezioni, grafici SVG, watchlist, override, navigazione
 js/boot.js                 carica i dati reali (TQ_DATA o fetch data/companies.json) sui demo
+js/i18n.js                 SELETTORE LINGUA IT/EN: traduce a runtime tutto il DOM (dizionario IT→EN +
+                           regole per le frasi interpolate) + formattatori numerici per-locale. Caricato
+                           PRIMA di app.js. Stringa non nel dizionario → resta in IT (fallback). tq_lang in
+                           localStorage; il cambio lingua fa un reload. Le stringhe restano scritte in IT nel
+                           codice (l'italiano è la lingua "sorgente"); per aggiungere lingue si estende DICT/RULES.
 data/companies.json        DATI REALI (per hosting http) + news
 build/build.py             pipeline: scarica da FMP, chiama transform, scrive json + companies-data.js
 build/transform.py         FMP -> schema del modello + euristiche input soggettivi (funzione pura)
-build/config.py            US_TICKERS (~114) + EUROPE_TICKERS (~130, richiedono piano a pagamento)
+build/config.py            US_TICKERS (114) + EUROPE_TICKERS (131, richiedono piano a pagamento)
+build/premium_locked.json  {ticker: data} dei simboli bloccati dal piano free (402) — auto-gestito
 build/market_params.json   parametri Damodaran: rf, ERP, CRP per Paese, ~45 settori (beta/DE/tax/EV-Ebitda/WC)
 build/test_transform.py    test con dati mock (python3 test_transform.py) — deve PASSARE
 build/refresh_daily.sh     script lanciato ogni giorno da launchd (legge secrets.env)
@@ -47,20 +53,32 @@ market_params è caricato da transform.py; le news finiscono in companies.json['
 ## 4. Pipeline dati (FMP)
 - **API:** Financial Modeling Prep, endpoint **"stable"** (`https://financialmodelingprep.com/stable/`,
   parametro `?symbol=`). Le vecchie `/api/v3` sono DISMESSE per le chiavi nuove.
-- **Piano attuale = GRATUITO.** Limiti: solo società **USA** (i bilanci EU danno HTTP 402), `limit`
-  max 5 per i bilanci, niente endpoint news/treasury, ~250 richieste/giorno, ~15-25 società per run.
+- **Piano attuale = GRATUITO.** Limite CHIAVE (verificato 7/7/2026 sondando tutti i 114 US): il free
+  sblocca i bilanci solo per **44 simboli su 114** — gli altri 70 danno **HTTP 402** su income/balance/
+  cashflow/ev/estimates/quote (solo `profile` passa). Non è rate-limit: è un whitelist per simbolo, e
+  NON si aggira con pause/retry. Gli altri limiti: `limit` max 5 per i bilanci, ~250 richieste/giorno.
+  I **44 free**: AAPL MSFT NVDA GOOGL AMZN META ADBE AMD CSCO INTC TSLA NKE SBUX KO PEP COST WMT DIS UNH
+  JNJ ABBV PFE JPM BAC V GS XOM CVX BA GE NFLX T VZ PLTR UBER SHOP SQ TGT F GM WFC C PYPL LMT.
+- **`premium_locked.json`** (auto-gestito da build.py): memorizza i simboli 402 con la data, così le run
+  successive li **saltano** (0 quota sprecata) invece di ritentarli ogni giorno. Ogni **30 giorni** li
+  ri-controlla: se passi a un piano a pagamento, si **sbloccano da soli** e rientrano nell'universo.
+  Con `--tickers` espliciti vengono provati comunque. Se un simbolo bloccato inizia a caricare, esce
+  dalla lista automaticamente. Log run: `N OK · M premium (piano free) · K scartate`.
 - **Comando manuale:**
   ```bash
   cd "/Users/tommasotinazzi/TINAZ QUANT/build"
   source ./secrets.env; export FMP_API_KEY
-  python3 build.py --us-only --rotate 30 --sleep 0.8
+  python3 build.py --us-only --rotate 22 --sleep 0.8
   ```
-  Flag utili: `--tickers AAPL,MSFT` · `--limit N` · `--add-new` (solo nuove) · `--fresh` (azzera) ·
-  `--rotate N` (finestra rotante giornaliera). Lo script **accumula** (non perde le società già scaricate).
+  Flag utili: `--tickers AAPL,MSFT` (ignora la lista premium) · `--limit N` · `--add-new` (solo nuove) ·
+  `--fresh` (azzera) · `--rotate N` (finestra rotante giornaliera). Lo script **accumula** (non perde le
+  società già scaricate) e **salta i simboli premium** noti (`premium_locked.json`) per non sprecare quota.
 - **Automazione:** launchd agent `com.tinazquant.refresh`
   (`~/Library/LaunchAgents/com.tinazquant.refresh.plist`) esegue `refresh_daily.sh` ogni giorno alle
-  **08:30**; scarica una finestra rotante di 30 titoli → copre tutte le società in ~4 giorni, poi
-  ricomincia. Log in `build/refresh.log`. Il Mac deve essere acceso (launchd recupera al risveglio).
+  **08:30** con `--us-only --rotate 22 --sleep 0.8`. Poiché i 70 premium vengono saltati, la finestra
+  di 22 lavora solo sui **44 free** → copre tutto l'universo accessibile in **2 giorni**, entro il budget
+  (~154 chiamate/giorno). Log in `build/refresh.log`. Il Mac deve essere acceso (launchd recupera al
+  risveglio). Nota: il risk-free (Treasury 10Y) ora si aggiorna da solo — l'endpoint risponde sul free.
 
 ## 5. Fedeltà al metodo (verificato)
 Il motore riproduce **7/7 gli esempi numerici delle slide** (Diageo, AstraZeneca, L'Oréal, Walmart,
@@ -77,6 +95,150 @@ motivazione, es. multipli su growth stock).
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0m. **(13/7/2026) Watchlist assorbita in "Tutte le aziende"; News senza filtro.**
+   Rimossa la vista Watchlist (sidebar, sezione #watchlist, renderWatchlist, wlSort/
+   wlGrid/wlCount/watchCount) — al suo posto un selettore **Tutte / ★ Watchlist**
+   (`#allScope`, stato `allScope`) nella barra di "Tutte le aziende", combinabile con
+   ricerca/filtri/ordinamento; watchlist vuota → messaggio con la stella. Le stelle ☆
+   sulle card e nell'header società restano invariate (localStorage tq_watchlist).
+   Rimosso anche il filtro Tutte/Watchlist dalla sezione News (era rimasto dai tempi
+   delle news per-ticker; i recap sono di mercato). Guard nel restore lingua:
+   VIEWS.includes(st.view). Sidebar ora: Home / Tutte le aziende / News / Macro.
+0l. **(13/7/2026) Macro potenziata: sparkline + 2 nuovi segnali + "?" esplicativi.**
+   macro.py: nuove serie BAMLH0A0HYM2 (spread High Yield: ok<4pp, warn<5,5, bad oltre)
+   e RECPROUSM156N (probabilità recessione: ok<15%, warn<40) → 6 segnali; ogni segnale
+   ha `spark` (storico ~3 anni ricampionato a ≤60 punti; helper spark()). UI: sparkline
+   SVG in ogni card (con linea tratteggiata dello ZERO se la serie la attraversa — utile
+   per la curva), didascalia "ultimi 3 anni"; icona **"?"** con popover esplicativo
+   (hover/tocco, CSS-only .info/.info-pop) su fase del ciclo, ogni segnale e ogni
+   indicatore — testi in MACRO_INFO (app.js), tutti tradotti in EN. NB cache preview
+   ostinata sui .js: forzare con fetch(url,{cache:'reload'}) + reload. Punto 6
+   (Europa/Italia) escluso su richiesta; restano possibili: curva completa oggi vs 6m,
+   breakeven T10YIE, NFCI.
+0k. **(13/7/2026) Il recap Bloomberg si traduce in ITALIANO (offline).**
+   Installato `argostranslate` (pip, modello en→it locale ~300MB — traduzione OFFLINE,
+   niente servizi esterni/chiavi). news_email.py: `translate_digest()` aggiunge a ogni
+   digest il campo `tr` con tutti i testi in italiano (+GLOSSARY di correzioni per i
+   termini finanziari: "curva di resa"→"curva dei rendimenti" ecc.); tradotto in
+   automatico a ogni import; `--retranslate` per l'archivio esistente (fatto sui 4).
+   digestHTML e il contesto Macro usano `d.tr` quando la lingua è IT (intestazioni
+   sezioni: "Le cinque cose da sapere", "Titoli in movimento"…); in EN resta
+   l'originale. NB: il download del modello ha richiesto SSL_CERT_FILE=$(python3 -m
+   certifi) (Python senza CA); la traduzione quotidiana è offline e non ne ha bisogno.
+   Verificato: IT = contenuto italiano (141 parole-funzione it vs 2 en), EN = originale.
+0j. **(12/7/2026) Cambio lingua "in place" + menu impostazioni testuale + i18n completato.**
+   (1) Il cambio lingua NON torna più alla home: i18n.js setLang salva in sessionStorage
+   `tq_restore` {view, ticker (window.TQ_TICKER), sezione attiva}; TQ_init (app.js) lo
+   ripristina dopo il reload (dashboard → selectCompany + activateSection; altre viste
+   → showView). Verificato: NVDA/DCF in EN → clic Italiano → NVDA/DCF in IT.
+   (2) Menu Impostazioni ristilizzato in SOLO TESTO (niente riquadri, per restare
+   omogeneo con future impostazioni): sottovoce "Lingua ▸" (#langRow) che espande
+   Italiano/English come testo semplice (attiva = blu grassetto); #langSwitch e wiring
+   i18n invariati. In sidebar collassata il menu è nascosto.
+   (3) Traduzioni EN completate (segnalazione utente): Cash Flow Operativo (CFO),
+   PFN/CIN senza spazi, Target price medio (+peer), Fair value medio + REGOLE per le
+   stringhe dinamiche: fasce matrice "(da X,0 a X,9 / in su / in giù)", "Media
+   ribilanciata: N — Giudizio", "Media: N — Giudizio", "Totale +N → +M notch",
+   "Giudizio — upgrade sullo score: +N notch". Sweep EN con rilevatore largo (accenti
+   + parole miste tipo "operativo") su 3 società × tutte le sezioni: 0 residui.
+0i. **(12/7/2026) Vista MACRO: ciclo economico + indicatori FRED + contesto.**
+   Nuovo `build/macro.py`: scarica le serie FRED via CSV pubblico (fredgraph.csv,
+   NESSUNA chiave: T10Y3M, DGS10/2, UNRATE, CPIAUCSL, FEDFUNDS, VIXCLS, DCOILWTICO),
+   calcola spread, regola di Sahm, CPI a/a, direzione Fed e classifica la FASE DEL
+   CICLO con regole trasparenti (Sahm≥0,50→Contrazione; curva<0→Picco; curva tornata
+   positiva+Fed in taglio→Ripresa; altrimenti Espansione). Scrive data/macro.json +
+   js/macro-data.js (window.TQ_MACRO). Lanciato ogni giorno da refresh_daily.sh
+   (fail-soft). UI: voce "Macro" in sidebar → binario delle 4 fasi con pillola attiva,
+   card segnali con semaforo (ok/warn/bad) e note, griglia 8 indicatori, "Cosa
+   significa per il modello" (nota per fase) e "Il contesto di oggi" (estratto
+   dell'articolo dal Markets Daily importato, con bottone verso News). i18n completo.
+   Stato 12/7: fase Espansione, curva +0,71 (minimo 18m −0,27), Sahm +0,07,
+   CPI 4,3% (rosso), Fed ferma 3,63%.
+0h. **(12/7/2026) News = recap COMPLETO leggibile in pagina (niente click verso Bloomberg).**
+   Richiesta utente: leggere tutto il Markets Daily sul sito. news_email.py ora estrae il
+   digest STRUTTURATO (title/subtitle, snapshot mercati nome+valore+variazione, "Five
+   things" testo integrale, articolo principale con heading euristico + paragrafi, "On
+   the move", citazione "Word from …", "One number", "What we're reading") — un oggetto
+   per giorno in news['_market']. renderNews li mostra come articoli `<details class=
+   "digest">`: l'ultimo aperto, i precedenti ripiegati; snapshot a chip verdi/rossi,
+   sezioni con heading blu, citazione, numero grande; unico link = "Apri l'originale ↗"
+   nel footer. Verificato su 4 mail reali (6-9/7, 6-7/7 sezioni). ⚠️ COPYRIGHT: il
+   contenuto integrale Bloomberg va bene per uso PERSONALE/LOCALE; se il sito verrà
+   pubblicato (GitHub Pages, roadmap #2) la sezione News va esclusa o svuotata.
+0g. **(12/7/2026) News = archivio 1 MESE di soli "Markets Daily" — FUNZIONANTE.**
+   Intenzione utente chiarita: importare SOLO la newsletter Markets Daily (nessun'altra
+   mail — il filtro IMAP è mittente noreply@news.bloomberg.com + oggetto) e tenerla in
+   archivio ~1 mese (KEEP_DAYS=31), NON sostituita ogni giorno. save() accumula (nuovo
+   in testa, >31gg escono, re-import idempotente, cap 600 item). Finestra IMAP default
+   7 giorni (recupera i giorni saltati). renderNews: divisori per giorno (.news-day,
+   data localizzata "giovedì 9 luglio 2026"), cap 400. Import live verificato: 4 recap
+   (6-9/7, 59 punti), doppio run identico, 0 errori console. Agent 14:30
+   com.tinazquant.news attivo (la mail arriva alle 13-14; weekend senza newsletter).
+   Setup Gmail completato dall'utente con password NUOVA (verificata ≠ da quella
+   incollata in chat, che resta ESPOSTA: revocarla su myaccount.google.com/apppasswords
+   se ancora presente).
+0f. **(11/7/2026) News Bloomberg dalla mail + settings sotto + filtri numerici.**
+   (1) Nuovo `build/news_email.py`: parsa la newsletter "Markets Daily" di Bloomberg
+   (da file `--eml` o via `--imap` da Gmail) → estrae Cover story, "Five things",
+   "On the move", "What we're reading" (16 item/giorno) → li salva in
+   `companies.json['news']['_market']` (tiene 10 giorni, re-import idempotente,
+   rigenera anche companies-data.js). `refresh_daily.sh` lo lancia ogni giorno dopo
+   build.py; SENZA `GMAIL_APP_PASSWORD` in secrets.env salta senza errori (exit 0).
+   **Per attivare l'automazione**: creare una password per le app su
+   https://myaccount.google.com/apppasswords e poi eseguire `bash build/setup_gmail.sh`
+   (chiede la password a input nascosto, la salva in secrets.env — dove GMAIL_USER e il
+   segnaposto GMAIL_APP_PASSWORD=CAMBIAMI sono GIÀ pronti — verifica il login e fa il
+   primo import). refresh_daily.sh esporta già GMAIL_USER/GMAIL_APP_PASSWORD.
+   NB: la creazione della app password è un'operazione sull'account Google dell'utente
+   e la fa LUI (l'assistente non accede ad account/credenziali).
+   renderNews mostra gli item `_market` con logo "B" (`.ni-bbg`) nel filtro "Tutte"
+   (non in Watchlist). Il 9/7 è già importato dal file di esempio.
+   (2) Il blocco Impostazioni è spostato SOTTO la nav (menu si apre verso il basso,
+   come chiesto). (3) Filtri numerici in "Tutte le aziende" (`#allFilt`): Rating ≥/≤ n
+   e Upside ≥/≤ n%, combinabili in AND, input vuoto = inattivo; verificati (44→10
+   con rating≥8 e upside≥50, 0 violazioni).
+0e. **(10/7/2026) Regola "de-rating strutturale" + fix target negativi + home con card uguali.**
+   In `engine.js autoRelevance`: (a) se NTM P/E o NTM EV/Ebitda correnti sono < **50%** della media
+   storica (mult5/mult3) → multipli storici ESCLUSI ("de-rating strutturale: … mean reversion
+   fuorviante"); (b) se l'EV/Ebitda corrente è < 50% del multiplo implicito dalla retta dei peer →
+   peer ESCLUSA ("de-rating specifico"); (c) target ≤ 0 (PFN > EV implicito, es. PFE peer = −29$) →
+   metodo escluso come "non calcolabile" invece di essere mediato. Effetti verificati su 44 società:
+   ADBE +249%→+112% (resta il DCF), PFE −135%→−48%, 0 target negativi; 12 società hanno almeno
+   un'esclusione da de-rating (AMZN, NKE, TGT, GM, WFC, PYPL, DIS, ABBV, PFE, JPM, T, ADBE).
+   Motivazioni tradotte in EN (regole regex in i18n.js). HOME: tolta la card Sintesi larga (non
+   piaceva); ora `.home-grid` è flex centrato con card TUTTE UGUALI → righe 4/4/3 con l'ultima
+   centrata.
+0d. **(10/7/2026) Rifiniture UI + indagine ADBE.** (1) Home simmetrica: step-card centrate (numero sopra
+   l'icona), griglia analisi a 4 colonne fisse con Sintesi `grid-column: span 2` → 12 celle = 3 righe
+   piene (2 colonne ≤1000px, 1 ≤560px). (2) Tasto **← Indietro** (`#coBack`) sopra l'header della scheda
+   società: torna alla vista di provenienza (`lastListView` catturata in selectCompany). (3) **Tendina
+   Impostazioni** in fondo alla sidebar (`#settingsToggle` + `#settingsMenu`, chevron animato): contiene
+   la voce Lingua col selettore IT/EN (stesso `#langSwitch`, il wiring di i18n.js è invariato). Tradotte
+   le nuove stringhe. (4) Indagine ADBE +249%: NON è un bug delle formule — multipli storici 5y NTM P/E
+   ~43x vs P/E corrente ~12x → mean reversion estrema; stime FMP netIncome +44% anno+1 (probabile mix
+   GAAP/non-GAAP); tutti e 3 i metodi alti insieme → l'esclusione outlier (mediana) non scatta. Rimedio:
+   toggle rilevanza manuale su NO, o (da valutare) regola auto "de-rating strutturale". NB: universo
+   free COMPLETO, 44/44 società caricate (l'automazione ha finito il 10/7).
+0c. **(7/7/2026) Home riprogettata** (`#landing`). Tolta la board "Migliori/Peggiori" (ridondante con
+   "Tutte le aziende"); al suo posto una spiegazione premium di come funziona il sito: hero invariato +
+   "Come funziona" (intro + 3 step) + griglia bento delle **11 analisi** (icona+titolo+descrizione) +
+   scala colori del giudizio 10→0 + card "Dati reali" (nota live da boot) + CTA "Esplora tutte le
+   aziende" (→ allstocks) e "Apri un esempio" (apre la società top per rating). CSS `.home-*` sui token
+   esistenti. app.js reso null-safe sull'assenza della board (renderBoard early-return, listener board
+   opzionali) + wiring `[data-view]`/`[data-example]` in `#landing`. Tutte le stringhe nuove tradotte in
+   i18n.js. NB: restano inutilizzati (innocui) `renderBoard` e il CSS `.board*`.
+0b. **(7/7/2026) Selettore lingua IT/EN** (`js/i18n.js`). Barra sezioni compattata per stare in una riga
+   (etichette corte + flex). Grafico DCF sistemato: asse Y a tacche arrotondate (`niceScale`), split
+   pieno/trasparente corretto (3 anni analitici + 7 ipotesi). Il cambio lingua traduce a runtime tutto il
+   DOM (testo + attributi + tooltip grafici) e passa i numeri a en-US; verificato 0 stringhe IT residue su
+   tutte le 11 sezioni. Il selettore è in fondo alla sidebar (in collassato si impila).
+0. **(7/7/2026) Ottimizzazione copertura free-tier.** Sondati tutti i 114 US: il piano free sblocca
+   solo **44 simboli** (gli altri 70 → HTTP 402, non è rate-limit). build.py ora: prova prima il conto
+   economico e se è premium **salta le altre 6 chiamate** (short-circuit); tiene i 402 in
+   `premium_locked.json` e li **salta** nelle run successive (ricontrollo ogni 30 gg → si sbloccano da
+   soli col piano a pagamento); log distingue `premium` da `scartate`. Rotazione portata a **22** (copre
+   i 44 free in 2 giorni). Risultato: da ~20 scarti/run a **0 sprechi**; società salvate 26 → **36**
+   (le 8 free residue arrivano al prossimo run automatico). Test offline+live tutti verdi.
 1. Dashboard "Migliori/Peggiori" con toggle direzione, seconda schermata "Tutte le aziende" con ricerca/ordinamento.
 2. Sidebar sinistra con Home / Tutte le aziende / Watchlist / News (rimossa la ricerca globale in alto).
 3. Watchlist con preferiti persistenti; sezione News (pronta, si popola col piano a pagamento).
@@ -110,13 +272,17 @@ motivazione, es. multipli su growth stock).
 - **Chiave API:** è in `build/secrets.env` (non nel git). È stata condivisa in chat durante lo
   sviluppo: se vuoi, rigenerala dalla dashboard FMP.
 - **Dati "vecchi":** ccnPct / sectorEvEbitda nuovi si applicano a una società solo quando la rotazione
-  la riaggiorna (~entro 4 giorni). Il motore ha comunque i fallback.
+  la riaggiorna (~entro 2 giorni sui 44 free). Il motore ha comunque i fallback.
+- **Simboli "mancanti":** se una USA nota non compare, quasi sempre è **premium (402)** sul piano free —
+  vedi `premium_locked.json`. NON è un bug e NON si recupera con retry: serve il piano a pagamento.
 
 ## 10. Comandi rapidi
 ```bash
-# aggiornare i dati adesso (aggiunge nuove USA)
+# aggiornare i dati adesso (aggiunge nuove USA free; salta in automatico i premium)
 cd "/Users/tommasotinazzi/TINAZ QUANT/build"; source ./secrets.env; export FMP_API_KEY
 python3 build.py --us-only --add-new --limit 20
+# forzare il ricontrollo dei simboli bloccati (es. dopo aver attivato il piano a pagamento)
+python3 build.py --us-only --tickers AVGO,ORCL,CRM   # --tickers ignora premium_locked.json
 
 # test del motore (deve passare)
 python3 build/test_transform.py

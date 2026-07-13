@@ -34,6 +34,11 @@ BASE = "https://financialmodelingprep.com/stable"
 API_KEY = os.environ.get("FMP_API_KEY", "")
 OUT = os.path.join(os.path.dirname(__file__), "..", "data", "companies.json")
 OUT_JS = os.path.join(os.path.dirname(__file__), "..", "js", "companies-data.js")
+# Simboli bloccati dal piano free (HTTP 402): li memorizziamo per non sprecare
+# quota richiamandoli ogni giorno. Ricontrollati periodicamente (se passi a un
+# piano a pagamento, si sbloccano da soli entro RECHECK_DAYS).
+LOCK = os.path.join(os.path.dirname(__file__), "premium_locked.json")
+RECHECK_DAYS = 30
 
 # Contesto SSL non verificato (Python di python.org su macOS spesso senza CA)
 SSL_CTX = ssl.create_default_context()
@@ -62,20 +67,53 @@ def http_json(url, retries=2):
     return None
 
 
-def fmp(endpoint, **params):
+def fmp(endpoint, signal_premium=False, **params):
     params["apikey"] = API_KEY
     q = "&".join(f"{k}={v}" for k, v in params.items())
     res = http_json(f"{BASE}/{endpoint}?{q}")
     if isinstance(res, dict) and res.get("_premium"):
-        return None
+        # con signal_premium propaghiamo il 402 (per distinguerlo da un errore)
+        return {"_premium": True} if signal_premium else None
     return res
 
 
+def load_locked():
+    """Mappa {ticker: data-ISO ultimo 402} dei simboli bloccati dal piano free."""
+    try:
+        return json.load(open(LOCK, encoding="utf-8")) or {}
+    except Exception:
+        return {}
+
+
+def save_locked(locked):
+    try:
+        json.dump(locked, open(LOCK, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def locked_recently(locked, ticker):
+    """True se il ticker è stato visto premium negli ultimi RECHECK_DAYS giorni."""
+    d = locked.get(ticker)
+    if not d:
+        return False
+    try:
+        return (datetime.date.today() - datetime.date.fromisoformat(d)).days < RECHECK_DAYS
+    except Exception:
+        return False
+
+
 def fetch_company(ticker):
-    """Raccoglie tutte le risposte FMP necessarie per un ticker (API stable)."""
-    # il piano FMP gratuito limita 'limit' a 5 per i bilanci
+    """Raccoglie tutte le risposte FMP necessarie per un ticker (API stable).
+    Il piano gratuito limita 'limit' a 5 sui bilanci e blocca molti simboli
+    (HTTP 402): proviamo prima il conto economico e, se è premium, evitiamo le
+    altre 6 chiamate (risparmio di quota)."""
+    income = fmp("income-statement", signal_premium=True,
+                 symbol=ticker, period="annual", limit=5)
+    if isinstance(income, dict) and income.get("_premium"):
+        return {"_premium": True}
     return {
-        "income":    fmp("income-statement", symbol=ticker, period="annual", limit=5),
+        "income":    income,
         "balance":   fmp("balance-sheet-statement", symbol=ticker, period="annual", limit=5),
         "cashflow":  fmp("cash-flow-statement", symbol=ticker, period="annual", limit=5),
         "ev":        fmp("enterprise-values", symbol=ticker, period="annual", limit=5),
@@ -210,6 +248,17 @@ def main():
     if args.add_new:
         tickers = [t for t in tickers if t not in companies]
         print(f"Solo nuove: {len(tickers)} titoli non ancora presenti.")
+    # Salta i simboli bloccati dal piano free (402) visti di recente: non
+    # sprechiamo quota su dati che non arriveranno. Ogni RECHECK_DAYS li
+    # ricontrolliamo (se passi a un piano a pagamento, tornano da soli). Con
+    # --tickers espliciti proviamo comunque (l'utente li ha chiesti apposta).
+    locked = load_locked()
+    if not args.tickers:
+        before = len(tickers)
+        tickers = [t for t in tickers if not locked_recently(locked, t)]
+        skipped = before - len(tickers)
+        if skipped:
+            print(f"Salto {skipped} simboli premium (piano free); ricontrollo dopo {RECHECK_DAYS} giorni.")
     # --rotate: finestra giornaliera che cicla su tutto l'universo nel tempo
     # (aggiorna i prezzi esistenti e aggiunge i nuovi, restando nel budget free)
     if args.rotate and tickers:
@@ -229,14 +278,21 @@ def main():
             news = {}
 
     print(f"Elaboro {len(tickers)} titoli…\n")
-    ok, ko = 0, 0
+    ok, prem, ko = 0, 0, 0
     for i, t in enumerate(tickers, 1):
         print(f"[{i}/{len(tickers)}] {t}", end=" ")
         try:
             disp = t.split(".")[0]                 # simbolo mostrato (es. RACE)
-            company = transform(disp, fetch_company(t))
+            data = fetch_company(t)
+            if isinstance(data, dict) and data.get("_premium"):
+                locked[t] = datetime.date.today().isoformat()   # bloccato: ricorda la data
+                prem += 1
+                print("🔒 premium (piano free)")
+                continue                           # 1 sola chiamata spesa, salta il resto
+            company = transform(disp, data)
             if company and company["fin"]["revenues"][2]:
                 companies[t] = company             # chiave = ticker completo (univoco)
+                locked.pop(t, None)                # caricato: se era bloccato, sbloccalo
                 items = fetch_news(t)              # endpoint premium: [] sul piano free
                 if items:
                     news[t] = items
@@ -249,6 +305,8 @@ def main():
             ko += 1
             print(f"✗  {e}")
         time.sleep(args.sleep)
+
+    save_locked(locked)
 
     print(f"\nAssocio i peer di settore…")
     assign_peers(companies)
@@ -271,7 +329,7 @@ def main():
         f.write(";\n")
     print(f"\n✅ Scritto {os.path.abspath(OUT)}")
     print(f"   e {os.path.abspath(OUT_JS)}")
-    print(f"   {ok} società OK · {ko} scartate")
+    print(f"   {ok} società OK · {prem} premium (piano free) · {ko} scartate")
 
 
 if __name__ == "__main__":

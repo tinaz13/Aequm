@@ -6,18 +6,20 @@
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
-  // ---------- formatters ----------
-  const fmtN = (v, dec = 0) => !isFinite(v) ? "n.d." : v.toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  const fmtM = v => !isFinite(v) ? "n.d." : fmtN(v, Math.abs(v) < 100 ? 1 : 0);
-  const fmtP = (v, dec = 1) => !isFinite(v) ? "n.d." : (v * 100).toLocaleString("it-IT", { minimumFractionDigits: dec, maximumFractionDigits: dec }) + "%";
-  const fmtX = (v, dec = 1) => !isFinite(v) ? "n.d." : fmtN(v, dec) + "x";
-  const fmtPrice = (v, cur) => !isFinite(v) ? "n.d." : (cur === "EUR" ? "€ " : "$ ") + fmtN(v, 2);
+  // ---------- formatters (locale-aware: it-IT / en-US, vedi js/i18n.js) ----------
+  const LOC = () => window.TQ_LOCALE || "it-IT";
+  const NA = () => window.TQ_LANG === "en" ? "n/a" : "n.d.";
+  const fmtN = (v, dec = 0) => !isFinite(v) ? NA() : v.toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const fmtM = v => !isFinite(v) ? NA() : fmtN(v, Math.abs(v) < 100 ? 1 : 0);
+  const fmtP = (v, dec = 1) => !isFinite(v) ? NA() : (v * 100).toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec }) + "%";
+  const fmtX = (v, dec = 1) => !isFinite(v) ? NA() : fmtN(v, dec) + "x";
+  const fmtPrice = (v, cur) => !isFinite(v) ? NA() : (cur === "EUR" ? "€ " : "$ ") + fmtN(v, 2);
   const cls = v => !isFinite(v) ? "muted" : v >= 0 ? "pos" : "neg";
-  const signP = v => !isFinite(v) ? "n.d." : (v >= 0 ? "+" : "") + fmtP(v);
+  const signP = v => !isFinite(v) ? NA() : (v >= 0 ? "+" : "") + fmtP(v);
 
   let current = null;
   let boardSort = "rating", featuredDir = "best", allSort = "rating", allQuery = "";
-  let wlSortSel = "rating", newsFilterSel = "all";
+  let allScope = "all";               // "all" | "watchlist" (selettore in Tutte le aziende)
   let _listCache = null;
 
   // ============================================================
@@ -29,13 +31,11 @@
   catch (e) { WATCH = new Set(); }
   const saveWatch = () => {
     try { localStorage.setItem(WATCH_KEY, JSON.stringify([...WATCH])); } catch (e) { /* file:// senza storage */ }
-    const b = $("#watchCount");
-    if (b) b.textContent = WATCH.size ? String(WATCH.size) : "";
   };
   function toggleWatch(t) {
     WATCH.has(t) ? WATCH.delete(t) : WATCH.add(t);
     saveWatch();
-    renderBoard(); renderAll(); renderWatchlist();
+    renderBoard(); renderAll();
     if (current) updateCoWatch();
   }
 
@@ -95,6 +95,7 @@
   // ---- Schermata principale: SOLO Migliori 5 + Peggiori 5 ----
   function renderBoard() {
     const grid = $("#boardGrid");
+    if (!grid) return;                       // la home non mostra più la board "In evidenza"
     const critLabel = boardSort === "upside" ? "upside" : "rating";
     const sorted = sortBy(computeList(), boardSort);
     const n = sorted.length;
@@ -110,30 +111,29 @@
   }
 
   // ---- Seconda schermata: TUTTE le aziende, con ricerca e ordinamento ----
+  // filtri numerici: {op: "ge"|"le", val: numero | null (inattivo)}
+  const numFilt = { rating: { op: "ge", val: null }, upside: { op: "ge", val: null } };
   function renderAll() {
     const grid = $("#allGrid");
     let list = sortBy(computeList(), allSort);
     const q = allQuery.trim().toLowerCase();
     if (q) list = list.filter(x =>
       x.t.toLowerCase().includes(q) || x.c.name.toLowerCase().includes(q) || (x.c.sector || "").toLowerCase().includes(q));
+    if (allScope === "watchlist") list = list.filter(x => WATCH.has(x.t));   // solo preferiti ★
+    const fr = numFilt.rating, fu = numFilt.upside;
+    if (fr.val != null) list = list.filter(x =>
+      fr.op === "ge" ? x.s.finalScore >= fr.val : x.s.finalScore <= fr.val);
+    if (fu.val != null) list = list.filter(x => isFinite(x.s.avgUp) &&
+      (fu.op === "ge" ? x.s.avgUp * 100 >= fu.val : x.s.avgUp * 100 <= fu.val));
     const countEl = $("#allCount");
     if (countEl) countEl.textContent = `${list.length} ${list.length === 1 ? "azienda" : "aziende"}`;
     const noMedal = allSort === "az";
+    const emptyMsg = allScope === "watchlist" && !WATCH.size
+      ? "La tua watchlist è vuota.<br>Tocca la stella ☆ su un'azienda per salvarla qui."
+      : "Nessuna azienda trovata.";
     grid.innerHTML = list.length
       ? list.map((x, i) => cardHTML(x, i + 1, noMedal)).join("")
-      : `<div class="empty-note">Nessuna azienda trovata.</div>`;
-  }
-
-  // ---- Watchlist: pagina dei preferiti ----
-  function renderWatchlist() {
-    const grid = $("#wlGrid");
-    if (!grid) return;
-    const list = sortBy(computeList().filter(x => WATCH.has(x.t)), wlSortSel);
-    const countEl = $("#wlCount");
-    if (countEl) countEl.textContent = `${list.length} ${list.length === 1 ? "azienda" : "aziende"}`;
-    grid.innerHTML = list.length
-      ? list.map(cardHTML).join("")
-      : `<div class="empty-note">La tua watchlist è vuota.<br>Tocca la stella ☆ su un'azienda per salvarla qui.</div>`;
+      : `<div class="empty-note">${emptyMsg}</div>`;
   }
 
   // ---- News: dalla pipeline dati (endpoint FMP a pagamento) ----
@@ -141,24 +141,79 @@
     const box = $("#newsList");
     if (!box) return;
     const NEWS = window.TQ_NEWS || {};
+    // 1) recap Bloomberg COMPLETI (letti dalla mail): un articolo per giorno,
+    //    l'ultimo aperto e i precedenti ripiegati
+    const digests = (NEWS._market || []).filter(d => d && d.subject);
+    // 2) news per-ticker (arriveranno col piano FMP a pagamento)
     let items = [];
     for (const [t, arr] of Object.entries(NEWS)) {
-      if (newsFilterSel === "watchlist" && !WATCH.has(t)) continue;
+      if (t === "_market") continue;
       const c = COMPANIES[t];
       for (const n of (arr || [])) items.push({ ...n, t, cname: c ? c.name : t, c1: c ? c.color1 : "#0a84ff", c2: c ? c.color2 : "#5e5ce6" });
     }
     items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    items = items.slice(0, 80);
+    items = items.slice(0, 200);
     const countEl = $("#newsCount");
-    if (countEl) countEl.textContent = items.length ? `${items.length} notizie` : "";
-    if (!items.length) {
-      const empty = Object.keys(NEWS).length === 0;
-      box.innerHTML = `<div class="empty-note">${empty
-        ? "Le news dei titoli su FMP richiedono il piano a pagamento.<br>Quando attiverai il piano, verranno scaricate automaticamente a ogni aggiornamento dati e appariranno qui."
-        : "Nessuna notizia per il filtro selezionato."}</div>`;
+    if (countEl) countEl.textContent = digests.length ? `${digests.length} recap` : (items.length ? `${items.length} notizie` : "");
+    if (!digests.length && !items.length) {
+      box.innerHTML = `<div class="empty-note">Le news dei titoli su FMP richiedono il piano a pagamento.<br>Quando attiverai il piano, verranno scaricate automaticamente a ogni aggiornamento dati e appariranno qui.</div>`;
       return;
     }
-    box.innerHTML = items.map(n => `
+
+    const dayLabel = ds => {
+      const d = new Date((ds || "").slice(0, 10) + "T00:00:00");
+      return isFinite(d) ? d.toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : ds;
+    };
+    const h4 = t => `<h4 class="dg-h">${t}</h4>`;
+    const ul = arr => `<ul class="dg-ul">${arr.map(x => `<li>${x}</li>`).join("")}</ul>`;
+    const digestHTML = (d, open) => {
+      // in italiano usa la traduzione fatta in pipeline (d.tr); in inglese l'originale
+      const IT = (window.TQ_LANG || "it") === "it";
+      const t = (IT && d.tr) ? d.tr : {};
+      const pick = k => (t[k] != null && (!Array.isArray(t[k]) || t[k].length)) ? t[k] : d[k];
+      const essay = (IT && t.essay) || d.essay;
+      const quote = (IT && t.quote) ? { ...d.quote, ...t.quote } : d.quote;
+      const number = (IT && t.number) ? { ...d.number, ...t.number } : d.number;
+      const H = { five: IT ? "Le cinque cose da sapere" : "Five things you need to know",
+                  move: IT ? "Titoli in movimento" : "On the move",
+                  reading: IT ? "Cosa stiamo leggendo" : "What we're reading" };
+      let b = "";
+      if (pick("subtitle")) b += `<p class="dg-sub">${pick("subtitle")}</p>`;
+      if (d.snapshot && d.snapshot.length)
+        b += `<div class="dg-snap">${d.snapshot.map(s =>
+          `<div class="dgs"><span class="dgs-n">${s.name}</span><b>${s.value}</b><span class="${(s.chg || "").startsWith("-") ? "neg" : "pos"}">${s.chg}</span></div>`).join("")}</div>`;
+      const five = pick("five"), move = pick("move"), reading = pick("reading");
+      if (five && five.length) b += h4(H.five) + ul(five);
+      if (essay) b += h4(essay.heading) + essay.paras.map(p => `<p class="dg-p">${p}</p>`).join("");
+      if (move && move.length) b += h4(H.move) + ul(move);
+      if (quote) b += h4(quote.heading) +
+        `<figure class="dg-quote"><blockquote>${quote.quote}</blockquote>${quote.who ? `<figcaption>${quote.who}</figcaption>` : ""}</figure>` +
+        (quote.text ? `<p class="dg-p">${quote.text}</p>` : "");
+      if (number) {
+        const [first, ...rest] = number.paras;
+        b += h4(number.heading) + (first && first.length <= 12 ? `<div class="dg-big">${first}</div>` : `<p class="dg-p">${first || ""}</p>`) +
+          rest.map(p => `<p class="dg-p">${p}</p>`).join("");
+      }
+      if (reading && reading.length) b += h4(H.reading) + ul(reading);
+      b += `<div class="dg-foot"><a href="${d.url}" target="_blank" rel="noopener noreferrer">Apri l'originale su Bloomberg ↗</a></div>`;
+      return `<details class="digest"${open ? " open" : ""}>
+        <summary>
+          <span class="ni-logo ni-bbg">B</span>
+          <span class="dg-head"><span class="dg-kick">Bloomberg · Markets Daily · ${dayLabel(d.date)}</span><span class="dg-title">${pick("title")}</span></span>
+          <span class="dg-chev" aria-hidden="true">▾</span>
+        </summary>
+        <div class="dg-body">${b}</div>
+      </details>`;
+    };
+
+    let lastDay = null;
+    const daySep = n => {
+      const day = (n.date || "").slice(0, 10);
+      if (!day || day === lastDay) return "";
+      lastDay = day;
+      return `<div class="news-day">${dayLabel(day)}</div>`;
+    };
+    box.innerHTML = digests.map((d, i) => digestHTML(d, i === 0)).join("") + items.map(n => daySep(n) + `
       <a class="news-item" href="${n.url}" target="_blank" rel="noopener noreferrer">
         <div class="ni-logo" style="background:linear-gradient(135deg,${n.c1},${n.c2})">${n.t[0]}</div>
         <div class="ni-body">
@@ -169,15 +224,110 @@
       </a>`).join("");
   }
 
+  // ============================================================
+  // Vista MACRO: fase del ciclo (FRED) + indicatori + contesto
+  // ============================================================
+  const PHASE_NOTES = {
+    "Espansione": "Crescita e occupazione tengono: i multipli storici tendono a essere affidabili e le stime degli analisti realistiche. Il rischio principale è pagare troppo: guarda l'upside, non l'entusiasmo.",
+    "Picco / rallentamento": "Curva invertita o Fed restrittiva: storicamente i multipli comprimono. Dai più peso al DCF che ai multipli storici e privilegia bilanci solidi (leva bassa, liquidità ampia).",
+    "Contrazione": "Utili e stime scendono: i target calcolati su stime vecchie sono ottimisti. L'analisi di liquidità (fonti/impieghi) diventa il criterio più importante del modello.",
+    "Ripresa": "La curva si re-irripidisce e la Fed taglia: storicamente i multipli si riespandono e le stime vengono riviste al rialzo. Le occasioni migliori spesso nascono qui, quando i giudizi sono ancora prudenti.",
+  };
+  // spiegazioni mostrate dal "?" accanto a ogni voce della vista Macro
+  const MACRO_INFO = {
+    _fase: "L'economia si muove in cicli: espansione (crescita), picco (surriscaldamento e stretta monetaria), contrazione (recessione), ripresa (ripartenza). Nessun indicatore da solo basta: la lancetta combina i segnali qui sotto con regole semplici e dichiarate.",
+    "Curva dei tassi (10Y − 3M)": "Differenza tra il rendimento del Treasury a 10 anni e quello a 3 mesi. Normalmente è positiva (prestare a lungo rende di più); quando diventa negativa — curva invertita — storicamente ha anticipato quasi tutte le recessioni USA di 6-18 mesi.",
+    "Regola di Sahm (disoccupazione)": "Indicatore di recessione in tempo reale: confronta la media a 3 mesi del tasso di disoccupazione col suo minimo degli ultimi 12 mesi. Quando sale di +0,50 punti, storicamente una recessione è già iniziata.",
+    "Inflazione (CPI a/a)": "Variazione dei prezzi al consumo rispetto a un anno fa. Sopra l'obiettivo Fed (2%) e in salita costringe la banca centrale a tenere i tassi alti, e tassi alti comprimono i multipli azionari.",
+    "Direzione della Fed": "Il tasso di riferimento della banca centrale USA. In taglio = politica espansiva (sostiene economia e multipli); in rialzo = restrittiva; ferma = attesa dei dati.",
+    "Spread creditizio High Yield": "Extra-rendimento che il mercato chiede alle obbligazioni più rischiose rispetto ai Treasury. È il termometro dello stress finanziario: si allarga quando il mercato del credito vede guai, spesso prima dell'azionario.",
+    "Probabilità di recessione (USA)": "Stima statistica della probabilità che gli USA siano già in recessione (modello ufficiale della St. Louis Fed). È mensile ed esce in ritardo: conferma il quadro più che anticiparlo.",
+    "Treasury 10Y": "Rendimento del titolo di Stato USA a 10 anni: la base del costo del denaro a lungo termine (e il tasso risk-free usato nel WACC del modello).",
+    "Treasury 2Y": "Rendimento a 2 anni: riflette le attese sui tassi Fed dei prossimi anni, più che l'economia di lungo periodo.",
+    "Spread 10Y−3M": "La pendenza della curva dei tassi in un numero. Positivo = curva normale; negativo = curva invertita.",
+    "CPI a/a": "L'inflazione realizzata: quanto sono saliti i prezzi al consumo nell'ultimo anno.",
+    "Disoccupazione": "Percentuale di forza lavoro senza impiego: sale quando l'economia rallenta (con ritardo).",
+    "Fed funds": "Il tasso di interesse di riferimento fissato dalla Federal Reserve.",
+    "VIX": "La volatilità attesa dell'S&P 500 nei prossimi 30 giorni: sotto 15 = calma, sopra 25 = paura.",
+    "Petrolio WTI": "Prezzo del greggio americano: pesa su inflazione, costi delle imprese e consumi.",
+  };
+  function renderMacro() {
+    const box = $("#macroBody");
+    if (!box) return;
+    const M = window.TQ_MACRO;
+    if (!M) {
+      box.innerHTML = `<div class="empty-note">Dati macro non ancora scaricati: esegui build/macro.py (o attendi l'aggiornamento automatico).</div>`;
+      return;
+    }
+    const upd = $("#macroUpd");
+    if (upd && M.updatedAt) upd.textContent = "FRED · " + M.updatedAt;
+    // "?" con spiegazione (hover o tocco)
+    const info = key => MACRO_INFO[key]
+      ? `<span class="info" tabindex="0">?<span class="info-pop">${MACRO_INFO[key]}</span></span>` : "";
+    // sparkline degli ultimi 3 anni (con linea dello zero se la serie la attraversa)
+    const sparkSVG = pts => {
+      if (!pts || pts.length < 2) return "";
+      const min = Math.min(...pts), max = Math.max(...pts), span = (max - min) || 1;
+      const W = 200, H = 34;
+      const y = v => (H - 4 - (v - min) / span * (H - 8)).toFixed(1);
+      const xy = pts.map((v, i) => `${(i / (pts.length - 1) * W).toFixed(1)},${y(v)}`);
+      const zero = (min < 0 && max > 0)
+        ? `<line x1="0" y1="${y(0)}" x2="${W}" y2="${y(0)}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3"/>` : "";
+      return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${zero}
+        <polyline points="${xy.join(" ")}" fill="none" stroke="var(--blue)" stroke-width="1.8"/>
+        <circle cx="${W}" cy="${y(pts[pts.length - 1])}" r="2.5" fill="var(--blue)"/></svg>
+        <div class="spark-cap">ultimi 3 anni</div>`;
+    };
+    const track = `<div class="cycle-track">${(M.phases || []).map((p, i) =>
+      `<span class="cy-step ${i === M.phaseIdx ? "active" : ""}">${p}</span>`).join('<span class="cy-arrow">→</span>')}</div>`;
+    const signals = `<div class="sig-grid">${(M.signals || []).map(s => `
+      <div class="sig-card">
+        <div class="sig-top"><span class="sig-dot ${s.state}"></span><span class="sig-label">${s.label}</span>${info(s.label)}</div>
+        <div class="sig-value">${s.value}</div>
+        <div class="sig-note">${s.note}</div>
+        ${sparkSVG(s.spark)}
+      </div>`).join("")}</div>`;
+    const inds = `<div class="dg-snap macro-inds">${(M.indicators || []).map(i =>
+      `<div class="dgs"><span class="dgs-n">${i.label}</span><b>${i.value}</b>${info(i.label)}</div>`).join("")}</div>`;
+    // contesto del giorno: l'articolo del recap Bloomberg già importato
+    // (in italiano usa la traduzione fatta in pipeline, se presente)
+    const dig = ((window.TQ_NEWS || {})._market || []).filter(d => d && d.subject)[0];
+    let ctx = "";
+    if (dig && dig.essay) {
+      const IT = (window.TQ_LANG || "it") === "it";
+      const title = (IT && dig.tr && dig.tr.title) || dig.title;
+      const essay = (IT && dig.tr && dig.tr.essay) || dig.essay;
+      ctx = `<div class="card"><h3>Il contesto di oggi — dal Markets Daily</h3>
+        <div class="card-sub">${title}</div>
+        <h4 class="dg-h">${essay.heading}</h4>
+        ${essay.paras.slice(0, 3).map(p => `<p class="dg-p">${p}</p>`).join("")}
+        <button class="pill-btn" data-view="news" type="button">Leggi il recap completo →</button></div>`;
+    }
+    const note = PHASE_NOTES[M.phase]
+      ? `<div class="card"><h3>Cosa significa per il modello</h3><p class="dg-p">${PHASE_NOTES[M.phase]}</p></div>` : "";
+    box.innerHTML = `
+      <div class="card"><h3>Fase del ciclo economico (USA)${info("_fase")}</h3>
+        <div class="card-sub">${M.why || ""} — classificazione euristica dai segnali qui sotto, non una previsione.</div>
+        ${track}${signals}</div>
+      <div class="card"><h3>Indicatori</h3>
+        <div class="card-sub">Fonte FRED (Federal Reserve di St. Louis), aggiornati ogni giorno</div>${inds}</div>
+      ${note}${ctx}`;
+  }
+  const macroEl = document.getElementById("macro");
+  if (macroEl) macroEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-view]");
+    if (b) showView(b.dataset.view);
+  });
+
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "watchlist", "news", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "news", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
-    if (name === "watchlist") renderWatchlist();
     if (name === "news") renderNews();
+    if (name === "macro") renderMacro();
     window.scrollTo({ top: 0 });
   }
   $("#sideNav").addEventListener("click", e => {
@@ -185,6 +335,25 @@
     if (b) showView(b.dataset.view);
   });
   $("#brandHome").addEventListener("click", () => showView("landing"));
+
+  // tasto Indietro della scheda società → torna alla lista di provenienza
+  const coBackEl = $("#coBack");
+  if (coBackEl) coBackEl.addEventListener("click", () => showView(lastListView));
+
+  // tendina Impostazioni (si apre sotto il bottone; le voci sono in solo testo)
+  const settingsToggleEl = $("#settingsToggle");
+  if (settingsToggleEl) settingsToggleEl.addEventListener("click", () => {
+    const hidden = $("#settingsMenu").classList.toggle("hidden");
+    settingsToggleEl.classList.toggle("open", !hidden);
+    settingsToggleEl.setAttribute("aria-expanded", String(!hidden));
+  });
+  // sottovoce "Lingua" → mostra/nasconde le opzioni (testo semplice)
+  const langRowEl = $("#langRow");
+  if (langRowEl) langRowEl.addEventListener("click", () => {
+    const hidden = $("#langSwitch").classList.toggle("hidden");
+    langRowEl.classList.toggle("open", !hidden);
+    langRowEl.setAttribute("aria-expanded", String(!hidden));
+  });
 
   // barra laterale comprimibile (stato ricordato tra le sessioni)
   const SIDE_KEY = "tq_sidebar";
@@ -201,21 +370,35 @@
     const b = e.target.closest(".board-card");
     if (b) selectCompany(b.dataset.t);
   };
-  $("#boardGrid").addEventListener("click", gridClick);
   $("#allGrid").addEventListener("click", gridClick);
-  $("#wlGrid").addEventListener("click", gridClick);
 
-  $("#boardSort").addEventListener("click", e => {
+  // board "In evidenza": rimossa dalla home, ma i controlli restano opzionali
+  const boardGridEl = $("#boardGrid");
+  if (boardGridEl) boardGridEl.addEventListener("click", gridClick);
+  const boardSortEl = $("#boardSort");
+  if (boardSortEl) boardSortEl.addEventListener("click", e => {
     const b = e.target.closest("button[data-sort]"); if (!b) return;
     boardSort = b.dataset.sort;
-    $("#boardSort").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+    boardSortEl.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
     renderBoard();
   });
-  $("#boardDir").addEventListener("click", e => {
+  const boardDirEl = $("#boardDir");
+  if (boardDirEl) boardDirEl.addEventListener("click", e => {
     const b = e.target.closest("button[data-dir]"); if (!b) return;
     featuredDir = b.dataset.dir;
-    $("#boardDir").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+    boardDirEl.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
     renderBoard();
+  });
+
+  // Home esplicativa: CTA "Esplora tutte le aziende" e "Apri un esempio"
+  const landingEl = $("#landing");
+  if (landingEl) landingEl.addEventListener("click", e => {
+    const goto = e.target.closest("[data-view]");
+    if (goto) { showView(goto.dataset.view); return; }
+    if (e.target.closest("[data-example]")) {
+      const top = sortBy(computeList(), "rating")[0];
+      if (top) selectCompany(top.t);
+    }
   });
   $("#allSort").addEventListener("click", e => {
     const b = e.target.closest("button[data-sort]"); if (!b) return;
@@ -224,17 +407,30 @@
     renderAll();
   });
   $("#allSearch").addEventListener("input", e => { allQuery = e.target.value; renderAll(); });
-  $("#wlSort").addEventListener("click", e => {
-    const b = e.target.closest("button[data-sort]"); if (!b) return;
-    wlSortSel = b.dataset.sort;
-    $("#wlSort").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
-    renderWatchlist();
-  });
-  $("#newsFilter").addEventListener("click", e => {
-    const b = e.target.closest("button[data-nf]"); if (!b) return;
-    newsFilterSel = b.dataset.nf;
-    $("#newsFilter").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
-    renderNews();
+  // filtri numerici: il bottone alterna ≥/≤, l'input vuoto disattiva il filtro
+  const wireFilt = (opId, valId, key) => {
+    const opEl = $(opId), valEl = $(valId);
+    if (!opEl || !valEl) return;
+    opEl.addEventListener("click", () => {
+      numFilt[key].op = numFilt[key].op === "ge" ? "le" : "ge";
+      opEl.textContent = numFilt[key].op === "ge" ? "≥" : "≤";
+      renderAll();
+    });
+    valEl.addEventListener("input", () => {
+      const v = parseFloat(valEl.value);
+      numFilt[key].val = isFinite(v) ? v : null;
+      renderAll();
+    });
+  };
+  wireFilt("#fRatingOp", "#fRatingVal", "rating");
+  wireFilt("#fUpOp", "#fUpVal", "upside");
+  // selettore Tutte / ★ Watchlist dentro "Tutte le aziende"
+  const allScopeEl = $("#allScope");
+  if (allScopeEl) allScopeEl.addEventListener("click", e => {
+    const b = e.target.closest("button[data-scope]"); if (!b) return;
+    allScope = b.dataset.scope;
+    allScopeEl.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+    renderAll();
   });
 
   // stella nell'header della società
@@ -255,20 +451,34 @@
   // ============================================================
   // SVG chart helpers
   // ============================================================
+  // scala "carina": tacche a valori arrotondati (0, 200k, 400k…) invece di frazioni del massimo
+  function niceScale(min, max, ticks) {
+    if (!(max > min)) max = min + 1;
+    const niceNum = (range, round) => {
+      const exp = Math.floor(Math.log10(range));
+      const f = range / Math.pow(10, exp);
+      const nf = round ? (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10)
+                       : (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10);
+      return nf * Math.pow(10, exp);
+    };
+    const step = niceNum(niceNum(max - min, false) / ticks, true);
+    return { min: Math.floor(min / step) * step, max: Math.ceil(max / step) * step, step };
+  }
+
   function barChart(labels, series, opts = {}) {
     // series: [{name, data, color}]
-    const W = 640, H = 240, padL = 54, padB = 26, padT = 12;
+    const W = 640, H = 248, padL = 58, padB = 28, padT = 14;
     const all = series.flatMap(s => s.data).filter(isFinite);
-    const maxV = Math.max(...all, 0), minV = Math.min(...all, 0);
-    const span = (maxV - minV) || 1;
+    const sc = niceScale(Math.min(...all, 0), Math.max(...all, 0), 4);
+    const minV = sc.min, maxV = sc.max, span = (maxV - minV) || 1;
     const y = v => padT + (H - padT - padB) * (1 - (v - minV) / span);
-    const n = labels.length, groupW = (W - padL - 10) / n;
-    const bw = Math.min(26, (groupW - 12) / series.length);
+    const n = labels.length, groupW = (W - padL - 12) / n;
+    const bw = Math.min(30, (groupW - 10) / series.length);
     let bars = "", grid = "", xlab = "";
-    // gridlines
-    for (let i = 0; i <= 4; i++) {
-      const v = minV + span * i / 4, yy = y(v);
-      grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/>` +
+    // gridlines a valori arrotondati; la linea dello zero è più marcata
+    for (let v = minV; v <= maxV + sc.step * 1e-6; v += sc.step) {
+      const yy = y(v), zero = Math.abs(v) < sc.step / 2;
+      grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,${zero ? 0.16 : 0.06})"/>` +
               `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${fmtM(v)}</text>`;
     }
     labels.forEach((lb, i) => {
@@ -283,7 +493,8 @@
       xlab += `<text x="${cx}" y="${H - 6}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${lb}</text>`;
     });
     const legend = series.map(s => `<span class="li"><span class="sw" style="background:${s.color}"></span>${s.name}</span>`).join("");
-    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Grafico a barre'}">${grid}${bars}${xlab}</svg><div class="legend">${legend}${opts.estFrom != null ? '<span class="li"><span class="sw" style="background:rgba(255,255,255,0.35)"></span>anni di stima (trasparenti)</span>' : ""}</div></div>`;
+    const estNote = opts.estFrom != null ? `<span class="li"><span class="sw" style="background:rgba(255,255,255,0.35)"></span>${opts.estLabel || "anni di stima (trasparenti)"}</span>` : "";
+    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Grafico a barre'}">${grid}${bars}${xlab}</svg><div class="legend">${legend}${estNote}</div></div>`;
   }
 
   function lineChart(labels, series, opts = {}) {
@@ -383,11 +594,15 @@
   // ============================================================
   // Company rendering
   // ============================================================
+  let lastListView = "landing";        // vista da cui si è aperta la società (per il tasto Indietro)
   function selectCompany(t) {
     const c = COMPANIES[t];
     if (!c) return;
+    const cur = VIEWS.find(v => v !== "dashboard" && !$("#" + v).classList.contains("hidden"));
+    if (cur) lastListView = cur;
     current = Engine.computeAll(c, getOv(t));
     current.company._key = t;          // chiave del dizionario (per watchlist/override)
+    window.TQ_TICKER = t;              // per ripristinare la schermata al cambio lingua
     showView("dashboard");
     renderHeader(current);
     updateCoWatch();
@@ -1023,7 +1238,7 @@
         <h3>Discounted Cash Flow</h3>
         <div class="card-sub">Proiezione FCFF a 10 anni scontata al WACC (${fmtP(W.wacc)}) — 3 anni di stima analitica + 7 anni a ipotesi di modello (${cur} mln)</div>
         ${proj}
-        ${barChart(yl, [{ name: "FCFF", data: d.fcff, color: "#0a84ff" }], { estFrom: 0, aria: "FCFF per anno" })}
+        ${barChart(yl, [{ name: "FCFF (stima analitica)", data: d.fcff, color: "#0a84ff" }], { estFrom: 3, estLabel: "ipotesi di modello (anni 4-10)", aria: "FCFF per anno" })}
       </div>
       <div class="grid-2">
         <div class="card"><h3>Metodo 1 — Gordon</h3>${gordon}</div>
@@ -1045,5 +1260,21 @@
 
   // ============================================================
   // Esposto al boot loader: chiamato dopo il caricamento di data/companies.json
-  window.TQ_init = () => { saveWatch(); renderBoard(); };
+  window.TQ_init = () => {
+    saveWatch(); renderBoard();
+    // dopo un cambio lingua torna ESATTAMENTE dov'era l'utente
+    try {
+      const raw = sessionStorage.getItem("tq_restore");
+      if (raw) {
+        sessionStorage.removeItem("tq_restore");
+        const st = JSON.parse(raw);
+        if (st.view === "dashboard" && st.ticker && COMPANIES[st.ticker]) {
+          selectCompany(st.ticker);
+          if (st.sec) activateSection(st.sec);
+        } else if (st.view && st.view !== "landing" && st.view !== "dashboard" && VIEWS.includes(st.view)) {
+          showView(st.view);
+        }
+      }
+    } catch (e) {}
+  };
 })();
