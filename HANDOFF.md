@@ -95,6 +95,19 @@ motivazione, es. multipli su growth stock).
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0o. **(13/7/2026) Macro: fix sparkline + recap "La lettura di oggi".**
+   (1) Sparkline allineati in fondo alle sig-card (display:flex column + .spark-wrap
+   margin-top:auto): via i "buchi" di spazio sotto le card con testo corto. (2) Nuovo
+   blocco RECAP dinamico `macroPlaybook(M)` (dopo gli indicatori): combina fase, regime,
+   credito HY, recessione, curva (livello + appiattimento), Sahm, VIX, momentum S&P in
+   uno score → postura verso le azioni su 4 livelli (Favorevole/Costruttivo/Cauto/
+   Difensivo, colore verde/blu/arancio/rosso) con: risposta secca "comprare azioni ora?",
+   liste "spinge a favore / frena", "Per le tue analisi su TINAZ QUANT" (come regolare
+   multipli/DCF/liquidità), "Cosa può cambiare il quadro" (trigger dinamici su 2s10s/HY/
+   Sahm/CPI). Bilingue INLINE (IT/EN via TQ_LANG, non dizionario), si aggiorna coi dati.
+   Segnali in macro.py ora hanno "key" stabile (curve/sahm/cpi/fed/hy/recession) per il
+   lookup lingua-agnostico. Stato 13/7: "Favorevole" (score alto) con headwinds inflazione
+   + appiattimento curva.
 0n. **(13/7/2026) Macro estesa col framework di "Global Macro Trading" (G. Gliner).**
    Letto l'epub dalla libreria Apple Books (~/Library/Mobile Documents/…iBooks; NON DRM,
    testo estraibile) e integrati i CONCETTI (non il testo, copyright) come blocchi FRED

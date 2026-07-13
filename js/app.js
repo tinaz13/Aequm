@@ -271,6 +271,106 @@
     "Stagflazione": "Crescita che frena con inflazione alta: il regime peggiore, azioni e obbligazioni soffrono insieme. Storicamente contano energia, pricing power e cassa.",
     "Raffreddamento": "Crescita e inflazione in discesa: spazio per tagli dei tassi. Le obbligazioni ne beneficiano; per le azioni dipende da quanto l'atterraggio è morbido.",
   };
+  // Recap dinamico: combina i segnali macro in una "postura" verso le azioni
+  // e spiega come regolare le proprie analisi. Si aggiorna coi dati (bilingue).
+  function macroPlaybook(M) {
+    const IT = (window.TQ_LANG || "it") === "it";
+    const T = (it, en) => IT ? it : en;
+    const sig = k => (M.signals || []).find(s => s.key === k);
+    const state = k => { const s = sig(k); return s ? s.state : null; };
+    const sigVal = k => { const s = sig(k); return s ? parseFloat(String(s.value).replace(",", ".").replace(/[^0-9.\-]/g, "")) : null; };
+    const indVal = lab => { const i = (M.indicators || []).find(x => x.label === lab); return i ? parseFloat(String(i.value).replace(",", ".").replace(/[^0-9.\-]/g, "")) : null; };
+    const assetChg = lab => { const a = (M.assets || []).find(x => x.label === lab); return a ? a.chg : null; };
+
+    let score = 0;
+    const drivers = [];
+    const add = (pts, it, en) => { score += pts; if (pts !== 0) drivers.push({ pts, txt: T(it, en) }); };
+
+    const pf = [2, -1, -3, 2][M.phaseIdx] || 0;
+    add(pf,
+      ["siamo in espansione: il ciclo sostiene gli utili", "il ciclo è al picco: la parte facile della corsa è alle spalle", "siamo in contrazione: utili e stime sono sotto pressione", "siamo in ripresa: storicamente la fase con i rendimenti migliori"][M.phaseIdx] || "",
+      ["we're in expansion: the cycle supports earnings", "the cycle is at its peak: the easy part is behind us", "we're in contraction: earnings and estimates are under pressure", "we're in recovery: historically the best-returning phase"][M.phaseIdx] || "");
+
+    if (M.regime) {
+      const rg = [2, 0, -2, 1][M.regime.quad];
+      add(rg,
+        ["regime Goldilocks: crescita senza pressioni sui prezzi, l'ideale per le azioni", "regime di surriscaldamento: c'è crescita, ma l'inflazione costringe la Fed alla stretta", "regime di stagflazione: crescita debole e inflazione alta, il contesto più ostile", "regime di raffreddamento: crescita e inflazione scendono, si apre spazio ai tagli"][M.regime.quad],
+        ["Goldilocks regime: growth without price pressure, ideal for equities", "overheating regime: there is growth, but inflation forces the Fed to tighten", "stagflation regime: weak growth and high inflation, the most hostile backdrop", "cooling regime: growth and inflation falling, room for rate cuts opens up"][M.regime.quad]);
+    }
+    const hy = state("hy");
+    if (hy) add(hy === "ok" ? 1 : hy === "warn" ? 0 : -2,
+      hy === "ok" ? "il credito è tranquillo: nessuno stress nel mercato obbligazionario" : hy === "warn" ? "gli spread di credito si allargano: da tenere d'occhio" : "gli spread di credito segnalano stress",
+      hy === "ok" ? "credit is calm: no stress in the bond market" : hy === "warn" ? "credit spreads are widening: worth watching" : "credit spreads signal stress");
+    const rec = state("recession");
+    if (rec) add(rec === "ok" ? 1 : rec === "warn" ? -1 : -2,
+      rec === "ok" ? "la probabilità di recessione è bassa" : "la probabilità di recessione sta salendo",
+      rec === "ok" ? "recession probability is low" : "recession probability is rising");
+    const cv = state("curve");
+    if (cv) add(cv === "ok" ? 1 : -2,
+      cv === "ok" ? "la curva dei tassi è positiva" : "la curva è invertita, campanello classico di rallentamento",
+      cv === "ok" ? "the yield curve is positive" : "the curve is inverted, a classic slowdown warning");
+    if (M.curve && M.curve.verdict === "in appiattimento") add(-1,
+      "la curva si sta appiattendo: il mercato inizia a prezzare un rallentamento",
+      "the curve is flattening: the market is starting to price a slowdown");
+    const cpiSt = state("cpi");
+    if (cpiSt === "bad") add(-1, "l'inflazione è alta e tiene la Fed sotto pressione", "inflation is high and keeps the Fed under pressure");
+    const sh = state("sahm");
+    if (sh === "bad") add(-3, "la regola di Sahm è scattata: recessione probabilmente già in corso", "the Sahm rule has triggered: a recession is likely already underway");
+    else if (sh === "warn") add(-1, "la disoccupazione ha iniziato a salire", "unemployment has started to rise");
+    const vix = indVal("VIX");
+    if (vix != null) { if (vix < 15) add(1, "volatilità bassa: mercato calmo", "low volatility: calm market"); else if (vix > 22) add(-1, "volatilità elevata: mercato nervoso", "elevated volatility: nervous market"); }
+    const sp = assetChg("Azioni · S&P 500");
+    if (sp != null) { if (sp > 3) add(1, "le azioni sono in trend positivo negli ultimi 6 mesi", "equities are in a positive trend over the last 6 months"); else if (sp < -5) add(-1, "le azioni sono in calo negli ultimi 6 mesi", "equities have fallen over the last 6 months"); }
+
+    const level = score >= 4 ? 0 : score >= 1 ? 1 : score >= -3 ? 2 : 3;
+    const STANCE = [
+      { it: "Favorevole alle azioni", en: "Favorable for equities", color: "green",
+        buyIt: "Sì — il contesto macro è di supporto.", buyEn: "Yes — the macro backdrop is supportive.",
+        mIt: "Puoi fidarti dei multipli storici e delle stime degli analisti nel modello. Concentrati sull'upside e sui rating alti: è la fase in cui conviene essere esposti.",
+        mEn: "You can trust historical multiples and analyst estimates in the model. Focus on upside and high ratings: this is the phase to be exposed." },
+      { it: "Costruttivo ma selettivo", en: "Constructive but selective", color: "blue",
+        buyIt: "Sì, ma con selettività.", buyEn: "Yes, but be selective.",
+        mIt: "Il contesto regge, non è generoso. Preferisci rating alti con upside solido e bada alla qualità (profilo finanziario e liquidità); evita le storie tirate solo dai multipli.",
+        mEn: "The backdrop holds but isn't generous. Prefer high ratings with solid upside and mind quality (financial profile and liquidity); avoid stories driven only by multiples." },
+      { it: "Cauto", en: "Cautious", color: "orange",
+        buyIt: "Con prudenza — meglio alzare l'asticella.", buyEn: "With caution — raise the bar.",
+        mIt: "Vento contrario. Nel modello dai più peso al DCF che ai multipli storici (che qui sopravvalutano), privilegia leva bassa e liquidità ampia, e diffida dei target costruiti su stime che potrebbero essere riviste al ribasso.",
+        mEn: "Headwinds. In the model weigh the DCF more than historical multiples (which overstate here), favor low leverage and ample liquidity, and distrust targets built on estimates that may be cut." },
+      { it: "Difensivo", en: "Defensive", color: "red",
+        buyIt: "Meglio di no, o solo su qualità difensiva.", buyEn: "Better not — or only defensive quality.",
+        mIt: "Priorità alla difesa. L'analisi di liquidità (fonti/impieghi) diventa il primo filtro; in contrazione le stime scendono e i target invecchiano male. Cassa e bilanci solidi contano più dell'upside.",
+        mEn: "Defense first. The liquidity analysis (sources/uses) becomes the top filter; in a contraction estimates fall and targets age badly. Cash and solid balance sheets matter more than upside." },
+    ][level];
+
+    const pos = drivers.filter(d => d.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3);
+    const neg = drivers.filter(d => d.pts < 0).sort((a, b) => a.pts - b.pts).slice(0, 3);
+
+    const watch = [];
+    if (M.curve) watch.push(T(`Curva 2s10s a ${fmtN(M.curve.s2s10_now, 2)}pp: se scende sotto zero scatta il classico segnale di picco.`, `2s10s curve at ${fmtN(M.curve.s2s10_now, 2)}pp: if it drops below zero the classic peak signal triggers.`));
+    const hyv = sigVal("hy");
+    if (hyv != null) watch.push(T(`Spread High Yield a ${fmtN(hyv, 2)}pp: sopra 4 il credito si fa nervoso, sopra 5,5 è stress.`, `High Yield spread at ${fmtN(hyv, 2)}pp: above 4 credit gets nervous, above 5.5 it's stress.`));
+    const shv = sigVal("sahm");
+    if (shv != null) watch.push(T(`Regola di Sahm a ${fmtN(shv, 2)}: a +0,50 dal minimo segnala recessione.`, `Sahm rule at ${fmtN(shv, 2)}: at +0.50 from the low it signals recession.`));
+    const cpiv = indVal("CPI a/a");
+    if (cpiv != null) watch.push(T(`Inflazione a ${fmtN(cpiv, 1)}%: se riaccelera, la Fed resta ferma (o rialza) più a lungo.`, `Inflation at ${fmtN(cpiv, 1)}%: if it reaccelerates, the Fed stays on hold (or hikes) for longer.`));
+
+    const li = arr => arr.map(d => `<li>${d.txt}</li>`).join("");
+    return `<div class="card playbook pb-${STANCE.color}">
+      <h3>${T("La lettura di oggi — comprare azioni ora?", "Today's read — buy equities now?")}</h3>
+      <div class="pb-head">
+        <span class="pb-stance">${T(STANCE.it, STANCE.en)}</span>
+        <span class="pb-buy">${T(STANCE.buyIt, STANCE.buyEn)}</span>
+      </div>
+      <div class="pb-grid">
+        <div><div class="pb-lab pb-lab-pos">${T("Spinge a favore", "Tailwinds")}</div>${pos.length ? `<ul class="pb-ul">${li(pos)}</ul>` : `<p class="pb-none">${T("nessun fattore rilevante", "no notable factor")}</p>`}</div>
+        <div><div class="pb-lab pb-lab-neg">${T("Frena", "Headwinds")}</div>${neg.length ? `<ul class="pb-ul">${li(neg)}</ul>` : `<p class="pb-none">${T("nessun fattore rilevante", "no notable factor")}</p>`}</div>
+      </div>
+      <div class="pb-model"><span class="pb-lab">${T("Per le tue analisi su TINAZ QUANT", "For your TINAZ QUANT analyses")}</span><p class="dg-p">${T(STANCE.mIt, STANCE.mEn)}</p></div>
+      <div class="pb-watch"><span class="pb-lab">${T("Cosa può cambiare il quadro", "What could change the picture")}</span><ul class="pb-ul">${watch.slice(0, 3).map(w => `<li>${w}</li>`).join("")}</ul></div>
+      <p class="pb-note">${T("Lettura educativa, non un consiglio finanziario. Si aggiorna da sola quando cambiano i dati", "Educational read, not financial advice. It updates on its own when the data change")} · ${M.updatedAt || ""}</p>
+    </div>`;
+  }
+
   function renderMacro() {
     const box = $("#macroBody");
     if (!box) return;
@@ -293,10 +393,10 @@
       const xy = pts.map((v, i) => `${(i / (pts.length - 1) * W).toFixed(1)},${y(v)}`);
       const zero = (min < 0 && max > 0)
         ? `<line x1="0" y1="${y(0)}" x2="${W}" y2="${y(0)}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3"/>` : "";
-      return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${zero}
+      return `<div class="spark-wrap"><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${zero}
         <polyline points="${xy.join(" ")}" fill="none" stroke="var(--blue)" stroke-width="1.8"/>
         <circle cx="${W}" cy="${y(pts[pts.length - 1])}" r="2.5" fill="var(--blue)"/></svg>
-        <div class="spark-cap">ultimi 3 anni</div>`;
+        <div class="spark-cap">ultimi 3 anni</div></div>`;
     };
     const track = `<div class="cycle-track">${(M.phases || []).map((p, i) =>
       `<span class="cy-step ${i === M.phaseIdx ? "active" : ""}">${p}</span>`).join('<span class="cy-arrow">→</span>')}</div>`;
@@ -377,8 +477,7 @@
         ${essay.paras.slice(0, 3).map(p => `<p class="dg-p">${p}</p>`).join("")}
         <button class="pill-btn" data-view="news" type="button">Leggi il recap completo →</button></div>`;
     }
-    const note = PHASE_NOTES[M.phase]
-      ? `<div class="card"><h3>Cosa significa per il modello</h3><p class="dg-p">${PHASE_NOTES[M.phase]}</p></div>` : "";
+    const recap = macroPlaybook(M);
     box.innerHTML = `
       <div class="card"><h3>Fase del ciclo economico (USA)${info("_fase")}</h3>
         <div class="card-sub">${M.why || ""} — classificazione euristica dai segnali qui sotto, non una previsione.</div>
@@ -388,7 +487,8 @@
       ${assetsCard}
       <div class="card"><h3>Indicatori</h3>
         <div class="card-sub">Fonte FRED (Federal Reserve di St. Louis), aggiornati ogni giorno</div>${inds}</div>
-      ${note}${ctx}
+      ${recap}
+      ${ctx}
       <p class="macro-credit">Struttura ispirata al framework di <i>Global Macro Trading</i> (G. Gliner, Bloomberg Financial).</p>`;
   }
   const macroEl = document.getElementById("macro");

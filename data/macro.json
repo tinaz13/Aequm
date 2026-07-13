@@ -11,6 +11,7 @@
  "why": "curva positiva, occupazione stabile: ciclo in corso",
  "signals": [
   {
+   "key": "curve",
    "label": "Curva dei tassi (10Y − 3M)",
    "value": "+0.71 pp",
    "state": "ok",
@@ -79,6 +80,7 @@
    ]
   },
   {
+   "key": "sahm",
    "label": "Regola di Sahm (disoccupazione)",
    "value": "+0.07 pp",
    "state": "ok",
@@ -123,6 +125,7 @@
    ]
   },
   {
+   "key": "cpi",
    "label": "Inflazione (CPI a/a)",
    "value": "4.3%",
    "state": "bad",
@@ -167,6 +170,7 @@
    ]
   },
   {
+   "key": "fed",
    "label": "Direzione della Fed",
    "value": "3.63% · ferma",
    "state": "ok",
@@ -211,6 +215,7 @@
    ]
   },
   {
+   "key": "hy",
    "label": "Spread creditizio High Yield",
    "value": "2.70 pp",
    "state": "ok",
@@ -279,6 +284,7 @@
    ]
   },
   {
+   "key": "recession",
    "label": "Probabilità di recessione (USA)",
    "value": "1%",
    "state": "ok",

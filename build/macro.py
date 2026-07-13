@@ -141,6 +141,7 @@ def main():
     signals = []
     if spread is not None:
         signals.append({
+            "key": "curve",
             "label": "Curva dei tassi (10Y − 3M)",
             "value": f"{spread:+.2f} pp",
             "state": st(spread > 0),
@@ -150,6 +151,7 @@ def main():
         })
     if sahm is not None:
         signals.append({
+            "key": "sahm",
             "label": "Regola di Sahm (disoccupazione)",
             "value": f"{sahm:+.2f} pp",
             "state": "bad" if sahm >= 0.5 else ("warn" if sahm >= 0.3 else "ok"),
@@ -160,6 +162,7 @@ def main():
     if cpi_yoy is not None:
         trend = "in discesa" if cpi_yoy_prev is not None and cpi_yoy < cpi_yoy_prev else "in salita"
         signals.append({
+            "key": "cpi",
             "label": "Inflazione (CPI a/a)",
             "value": f"{cpi_yoy:.1f}%",
             "state": "ok" if cpi_yoy < 2.5 else ("warn" if cpi_yoy < 4 else "bad"),
@@ -168,6 +171,7 @@ def main():
         })
     if fed_dir is not None:
         signals.append({
+            "key": "fed",
             "label": "Direzione della Fed",
             "value": f"{fed_now:.2f}% · {fed_dir}",
             "state": "warn" if fed_dir == "rialzo" else "ok",
@@ -178,6 +182,7 @@ def main():
     if hy_now is not None:
         hy_6m = hy[-126][1] if len(hy) >= 126 else None
         signals.append({
+            "key": "hy",
             "label": "Spread creditizio High Yield",
             "value": f"{hy_now:.2f} pp",
             "state": "ok" if hy_now < 4 else ("warn" if hy_now < 5.5 else "bad"),
@@ -188,6 +193,7 @@ def main():
     rp_now = last(recp)
     if rp_now is not None:
         signals.append({
+            "key": "recession",
             "label": "Probabilità di recessione (USA)",
             "value": f"{rp_now:.0f}%",
             "state": "ok" if rp_now < 15 else ("warn" if rp_now < 40 else "bad"),

@@ -613,7 +613,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 }
 .cy-arrow { color: var(--text-3); font-size: 12px; }
 .sig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-.sig-card { padding: 14px 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 13px; }
+.sig-card { display: flex; flex-direction: column; padding: 14px 16px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 13px; }
+.spark-wrap { margin-top: auto; padding-top: 10px; }
 .sig-top { display: flex; align-items: center; gap: 8px; }
 .sig-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .sig-dot.ok { background: var(--green); }
@@ -647,7 +648,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 h3 .info { margin-left: 8px; }
 
 /* sparkline (storico ~3 anni) nelle card dei segnali */
-.spark { display: block; width: 100%; height: 34px; margin-top: 10px; }
+.spark { display: block; width: 100%; height: 34px; }
 .spark-cap { margin-top: 3px; font-size: 10.5px; color: var(--text-3); letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* regime crescita/inflazione: quadrante 2×2 */
@@ -678,6 +679,33 @@ h3 .info { margin-left: 8px; }
 
 .asset-chg { font-size: 13px; font-weight: 700; margin-left: 6px; }
 .macro-credit { margin: 6px 4px 0; font-size: 11.5px; color: var(--text-3); }
+
+/* recap "La lettura di oggi" */
+.playbook { border-width: 1px; position: relative; overflow: hidden; }
+.playbook::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }
+.pb-green::before { background: var(--green); }
+.pb-blue::before { background: var(--blue); }
+.pb-orange::before { background: var(--orange); }
+.pb-red::before { background: var(--red); }
+.pb-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 14px 0 6px; }
+.pb-stance { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.pb-green .pb-stance { color: var(--green); }
+.pb-blue .pb-stance { color: var(--blue); }
+.pb-orange .pb-stance { color: var(--orange); }
+.pb-red .pb-stance { color: var(--red); }
+.pb-buy { font-size: 15px; color: var(--text-2); font-weight: 600; }
+.pb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.pb-lab { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); margin-bottom: 8px; }
+.pb-lab-pos { color: var(--green); }
+.pb-lab-neg { color: var(--red); }
+.pb-ul { margin: 0; padding-left: 18px; }
+.pb-ul li { margin-bottom: 7px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.pb-none { font-size: 13.5px; color: var(--text-3); font-style: italic; }
+.pb-model { margin-top: 20px; padding: 14px 16px; background: rgba(255,255,255,0.03); border-radius: 12px; }
+.pb-model .dg-p { margin: 6px 0 0; color: var(--text); }
+.pb-watch { margin-top: 18px; }
+.pb-note { margin-top: 18px; font-size: 11.5px; color: var(--text-3); }
+@media (max-width: 640px) { .pb-grid { grid-template-columns: 1fr; } }
 .ni-body { min-width: 0; }
 .ni-meta { font-size: 11.5px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .ni-meta b { color: var(--text-2); }
