@@ -95,6 +95,22 @@ motivazione, es. multipli su growth stock).
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0q. **(13/7/2026) 4 nuove feature: sensitività DCF, deep-link, badge macro, portafoglio.**
+   (1) SENSITIVITÀ LIVE: `Engine.dcfWhatIf(D,{wacc,g,exitM})` (riusa fcff/nopat/ebitda/
+   terminalROE/bridge già calcolati) + pannello "E se…" nel DCF con 3 slider che
+   ricalcolano fair/upside in tempo reale (listener delegati su #sections, reset ai
+   valori base). (2) DEEP-LINK: `#TICKER`/`#vista` nell'URL (setHash/applyHash/
+   hashchange); selectCompany e showView aggiornano l'hash; TQ_init fa applyHash all'avvio
+   → condivisibile e persiste al cambio lingua (semplificato il vecchio tq_restore, ora
+   solo la sezione). (3) BADGE MACRO: `macroProfile(c)` (settore+beta → Ciclica/Difensiva/
+   Rate-sensitive/Growth/Alto-basso beta) come chip in #coTags + `macroLink(c)` riga di
+   contesto che collega al regime corrente (TQ_MACRO.regime.quad) con link alla Macro.
+   (4) PORTAFOGLIO: nuova vista + `PORT` in localStorage `tq_portfolio` {ticker:peso};
+   bottone ＋ in header (#coPortfolio), badge sidebar; renderPortfolio con KPI pesati
+   (rating/upside medi, somma pesi con warning), tabella pesi editabili (change→setPortWeight),
+   Equipesa/Normalizza a 100, esposizione settoriale e profilo macro (barre ciclico/
+   difensivo/tassi). Tutto tradotto (statiche in DICT, dinamiche inline T()). Verificato
+   IT+EN, 0 errori. NB dcfWhatIf reset ≠ base per ~0,1% (arrotondamento slider exitM).
 0p. **(13/7/2026) Allineamento colonne Riclassifiche + buchi Macro.**
    (1) Le 5 tabelle Riclassifiche (ce/sp/rf/cred/mkt) erano `<table>` separate con
    larghezze auto → colonne non allineate tra loro. tbl(head,rows,fixed=true) ora

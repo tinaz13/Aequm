@@ -39,6 +39,22 @@
     if (current) updateCoWatch();
   }
 
+  // ============================================================
+  // Portafoglio simulato — {ticker: peso%}, persistito in localStorage
+  // ============================================================
+  const PORT_KEY = "tq_portfolio";
+  let PORT;
+  try { PORT = JSON.parse(localStorage.getItem(PORT_KEY) || "{}") || {}; }
+  catch (e) { PORT = {}; }
+  const savePort = () => { try { localStorage.setItem(PORT_KEY, JSON.stringify(PORT)); } catch (e) {} };
+  function togglePort(t) {
+    if (PORT[t] != null) delete PORT[t];
+    else PORT[t] = 10;                              // peso di default, poi riequilibrabile
+    savePort();
+    if (current) updateCoPortfolio();
+    if (!$("#portfolio").classList.contains("hidden")) renderPortfolio();
+  }
+
   const getTickers = () => Object.keys(COMPANIES);
   const ratingColorHex = v => v >= 8 ? "#30d158" : v >= 6 ? "#0a84ff" : v >= 4 ? "#ff9f0a" : "#ff453a";
 
@@ -506,8 +522,106 @@
     if (b) showView(b.dataset.view);
   });
 
+  // ============================================================
+  // Vista PORTAFOGLIO simulato
+  // ============================================================
+  function setPortWeight(t, w) {
+    if (!(w >= 0)) w = 0;
+    PORT[t] = Math.round(w * 10) / 10;
+    savePort();
+    renderPortfolio();
+    if (current) updateCoPortfolio();
+  }
+  function renderPortfolio() {
+    const box = $("#portfolioBody");
+    if (!box) return;
+    const IT = (window.TQ_LANG || "it") === "it";
+    const T = (it, en) => IT ? it : en;
+    const tickers = Object.keys(PORT).filter(t => COMPANIES[t]);
+    const cnt = $("#portHeadCount");
+    if (cnt) cnt.textContent = tickers.length ? `${tickers.length} ${tickers.length === 1 ? T("posizione", "position") : T("posizioni", "positions")}` : "";
+    const pc = $("#portCount"); if (pc) pc.textContent = tickers.length || "";
+    if (!tickers.length) {
+      box.innerHTML = `<div class="empty-note">${T("Il portafoglio è vuoto.<br>Apri una società e premi ＋ per aggiungerla, poi torna qui per regolare i pesi.", "The portfolio is empty.<br>Open a company and press ＋ to add it, then come back to adjust the weights.")}</div>`;
+      return;
+    }
+    const rows = tickers.map(t => {
+      const c = COMPANIES[t], s = Engine.computeAll(c, getOv(t)).synth;
+      return { t, c, w: +PORT[t] || 0, rating: s.finalScore, lab: s.finalLabel, up: s.avgUp, sector: (c.sector || "").split(" — ")[0] };
+    }).sort((a, b) => b.w - a.w);
+    const totW = rows.reduce((a, r) => a + r.w, 0) || 1;
+    const wRating = rows.reduce((a, r) => a + r.w * r.rating, 0) / totW;
+    const upRows = rows.filter(r => isFinite(r.up));
+    const upW = upRows.reduce((a, r) => a + r.w, 0) || 1;
+    const wUp = upRows.reduce((a, r) => a + r.w * r.up, 0) / upW;
+
+    const bySec = {};
+    rows.forEach(r => { bySec[r.sector] = (bySec[r.sector] || 0) + r.w; });
+    const secBars = Object.entries(bySec).sort((a, b) => b[1] - a[1]).map(([sec, w]) =>
+      `<div class="exp-row"><span class="exp-lab">${sec}</span><div class="exp-bar"><span style="width:${(w / totW * 100).toFixed(1)}%"></span></div><span class="exp-pct">${fmtN(w / totW * 100, 0)}%</span></div>`).join("");
+
+    const prof = { cyc: 0, def: 0, rate: 0 };
+    rows.forEach(r => { const ks = macroProfile(r.c).map(x => x.k); if (ks.includes("cyc") || ks.includes("grw")) prof.cyc += r.w; if (ks.includes("def")) prof.def += r.w; if (ks.includes("rate")) prof.rate += r.w; });
+    const profBar = (lab, w, tone) => `<div class="exp-row"><span class="exp-lab">${lab}</span><div class="exp-bar"><span class="bar-${tone}" style="width:${(w / totW * 100).toFixed(1)}%"></span></div><span class="exp-pct">${fmtN(w / totW * 100, 0)}%</span></div>`;
+
+    const sumWarn = Math.abs(totW - 100) > 0.5;
+    const posRows = rows.map(r => {
+      const col = ratingColorHex(r.rating);
+      return `<tr>
+        <td><button class="port-name" data-port-open="${r.t}"><span class="pn-logo" style="background:linear-gradient(135deg,${r.c.color1},${r.c.color2})">${r.t[0]}</span>${r.c.name}</button></td>
+        <td class="port-w"><input type="number" min="0" step="0.5" value="${r.w}" data-port-w="${r.t}" aria-label="peso"> <span class="pw-pct">${fmtN(r.w / totW * 100, 0)}%</span></td>
+        <td><span class="score-pill" style="background:${col}22;color:${col};border:1px solid ${col}55">${r.lab}</span></td>
+        <td class="${cls(r.up)}">${signP(r.up)}</td>
+        <td><button class="port-rm" data-port-rm="${r.t}" aria-label="rimuovi">✕</button></td>
+      </tr>`;
+    }).join("");
+
+    box.innerHTML = `
+      <div class="kpi-row port-kpis">
+        <div class="kpi"><div class="kpi-label">${T("Rating medio pesato", "Weighted avg. rating")}</div><div class="kpi-value" style="color:${ratingColorHex(wRating)}">${fmtN(wRating, 1)}</div><div class="kpi-sub">${T("su 10", "out of 10")}</div></div>
+        <div class="kpi"><div class="kpi-label">${T("Upside medio pesato", "Weighted avg. upside")}</div><div class="kpi-value ${cls(wUp)}">${signP(wUp)}</div><div class="kpi-sub">${upRows.length < rows.length ? T("esclude i target n.d.", "excludes n/a targets") : ""}</div></div>
+        <div class="kpi"><div class="kpi-label">${T("Posizioni", "Positions")}</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub ${sumWarn ? "neg" : "pos"}">${T("somma pesi", "weights sum")} ${fmtN(totW, 0)}${sumWarn ? " ⚠︎" : " ✓"}</div></div>
+      </div>
+      <div class="card">
+        <div class="port-head"><h3>${T("Posizioni", "Positions")}</h3>
+          <div class="port-tools"><button class="pill-btn" data-port-equal type="button">${T("Equipesa", "Equal weight")}</button><button class="pill-btn" data-port-norm type="button">${T("Normalizza a 100", "Normalize to 100")}</button></div>
+        </div>
+        <div class="tbl-wrap"><table class="tbl port-tbl"><thead><tr><th>${T("Società", "Company")}</th><th>${T("Peso", "Weight")}</th><th>Rating</th><th>Upside</th><th></th></tr></thead><tbody>${posRows}</tbody></table></div>
+      </div>
+      <div class="grid-2">
+        <div class="card"><h3>${T("Esposizione settoriale", "Sector exposure")}</h3><div class="exp-list">${secBars}</div></div>
+        <div class="card"><h3>${T("Profilo macro del portafoglio", "Portfolio macro profile")}</h3>
+          <div class="card-sub">${T("Quanto pesano i profili ciclico, difensivo e sensibile ai tassi", "How much cyclical, defensive and rate-sensitive profiles weigh")}</div>
+          <div class="exp-list">${profBar(T("Ciclico / growth", "Cyclical / growth"), prof.cyc, "orange")}${profBar(T("Difensivo", "Defensive"), prof.def, "green")}${profBar(T("Sensibile ai tassi", "Rate-sensitive"), prof.rate, "blue")}</div>
+        </div>
+      </div>`;
+  }
+  const portBodyEl = $("#portfolioBody");
+  if (portBodyEl) {
+    portBodyEl.addEventListener("change", e => {
+      const w = e.target.closest("[data-port-w]");
+      if (w) setPortWeight(w.dataset.portW, parseFloat(w.value));
+    });
+    portBodyEl.addEventListener("click", e => {
+      const open = e.target.closest("[data-port-open]");
+      if (open) return selectCompany(open.dataset.portOpen);
+      const rm = e.target.closest("[data-port-rm]");
+      if (rm) return togglePort(rm.dataset.portRm);
+      if (e.target.closest("[data-port-equal]")) {
+        const ts = Object.keys(PORT).filter(t => COMPANIES[t]);
+        const w = Math.round(1000 / ts.length) / 10;
+        ts.forEach(t => PORT[t] = w); savePort(); renderPortfolio(); return;
+      }
+      if (e.target.closest("[data-port-norm]")) {
+        const ts = Object.keys(PORT).filter(t => COMPANIES[t]);
+        const tot = ts.reduce((a, t) => a + (+PORT[t] || 0), 0) || 1;
+        ts.forEach(t => PORT[t] = Math.round(PORT[t] / tot * 1000) / 10); savePort(); renderPortfolio(); return;
+      }
+    });
+  }
+
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "news", "macro", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "news", "macro", "portfolio", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
@@ -515,6 +629,8 @@
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
     if (name === "news") renderNews();
     if (name === "macro") renderMacro();
+    if (name === "portfolio") renderPortfolio();
+    if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
   }
   $("#sideNav").addEventListener("click", e => {
@@ -522,6 +638,27 @@
     if (b) showView(b.dataset.view);
   });
   $("#brandHome").addEventListener("click", () => showView("landing"));
+
+  // ---- deep-link: l'URL riflette dove sei (#TICKER o #vista), condivisibile ----
+  let suppressHash = false;
+  function setHash(h) {
+    const nh = "#" + (h || "home");
+    if (location.hash === nh) return;
+    suppressHash = true;
+    location.hash = nh;
+  }
+  function applyHash() {
+    const h = decodeURIComponent((location.hash || "").replace(/^#/, "")).trim();
+    const up = h.toUpperCase();
+    if (COMPANIES[h]) return selectCompany(h);
+    if (COMPANIES[up]) return selectCompany(up);
+    if (["allstocks", "news", "macro", "portfolio"].includes(h)) return showView(h);
+    showView("landing");
+  }
+  window.addEventListener("hashchange", () => {
+    if (suppressHash) { suppressHash = false; return; }
+    applyHash();
+  });
 
   // tasto Indietro della scheda società → torna alla lista di provenienza
   const coBackEl = $("#coBack");
@@ -634,6 +771,53 @@
     if (!current) return;
     toggleWatch(current.company._key || current.company.ticker);
   });
+  // bottone "aggiungi al portafoglio" nell'header
+  function updateCoPortfolio() {
+    const btn = $("#coPortfolio");
+    if (!btn || !current) return;
+    const t = current.company._key || current.company.ticker;
+    const on = PORT[t] != null;
+    btn.textContent = on ? "✓" : "＋";
+    btn.classList.toggle("on", on);
+    const b = $("#portCount"); if (b) b.textContent = Object.keys(PORT).length || "";
+  }
+  const coPortfolioEl = $("#coPortfolio");
+  if (coPortfolioEl) coPortfolioEl.addEventListener("click", () => {
+    if (current) togglePort(current.company._key || current.company.ticker);
+  });
+  // link "apri la Macro" nella riga di contesto macro della scheda
+  const coMacroEl = $("#coMacro");
+  if (coMacroEl) coMacroEl.addEventListener("click", e => {
+    if (e.target.closest("[data-view]")) showView("macro");
+  });
+
+  // ---- sensitività interattiva del DCF ("E se…") ----
+  function updateWhatIf(panel) {
+    if (!panel || !current) return;
+    const val = k => parseFloat(panel.querySelector(`[data-whatif="${k}"]`).value);
+    const wacc = val("wacc"), gRaw = val("g"), exitM = val("exitM");
+    const g = Math.min(gRaw, wacc - 0.005);                 // g < WACC (Gordon)
+    const cur = current.company.currency;
+    const res = Engine.dcfWhatIf(current, { wacc, g, exitM });
+    const set = (k, txt, cl) => { const el = panel.querySelector(`[data-wi-out="${k}"]`); if (el) { el.textContent = txt; if (cl != null) el.className = "wi-v " + cl; } };
+    set("wacc", fmtP(wacc)); set("g", fmtP(gRaw)); set("exitM", fmtX(exitM, 1));
+    set("fair", fmtPrice(res.fair, cur)); set("upside", signP(res.upside), cls(res.upside));
+  }
+  const sectionsEl = $("#sections");
+  if (sectionsEl) {
+    sectionsEl.addEventListener("input", e => {
+      if (e.target.matches("[data-whatif]")) updateWhatIf(e.target.closest("[data-whatif-panel]"));
+    });
+    sectionsEl.addEventListener("click", e => {
+      if (!e.target.closest("[data-wi-reset]") || !current) return;
+      const panel = e.target.closest("[data-whatif-panel]");
+      const base = { wacc: current.wacc.wacc, g: current.dcf.g, exitM: current.dcf.exitM };
+      panel.querySelector('[data-whatif="wacc"]').value = base.wacc.toFixed(4);
+      panel.querySelector('[data-whatif="g"]').value = base.g.toFixed(4);
+      panel.querySelector('[data-whatif="exitM"]').value = base.exitM.toFixed(1);
+      updateWhatIf(panel);
+    });
+  }
 
   // ============================================================
   // SVG chart helpers
@@ -803,6 +987,7 @@
     updateCoWatch();
     renderSections(current);
     activateSection("sintesi");
+    setHash(t);                        // deep-link condivisibile #TICKER
     window.scrollTo({ top: 0 });
   }
 
@@ -824,6 +1009,44 @@
     renderBoard();                      // le liste riflettono i nuovi giudizi
   }
 
+  // profilo di sensibilità macro di una società (settore + beta di settore)
+  function macroProfile(c) {
+    const sec = (c.sector || "").toLowerCase();
+    const beta = (c.wacc && c.wacc.sectorBeta) || 1;
+    const has = re => re.test(sec);
+    const tags = [];
+    const IT = (window.TQ_LANG || "it") === "it";
+    const T = (it, en) => IT ? it : en;
+    if (has(/defensive|healthcare|utilit/)) tags.push({ label: T("Difensiva", "Defensive"), tone: "green", k: "def" });
+    if (has(/cyclical|industrial|energy|material|auto|semiconduct/)) tags.push({ label: T("Ciclica", "Cyclical"), tone: "orange", k: "cyc" });
+    if (has(/financial|bank|utilit|real estate/)) tags.push({ label: T("Sensibile ai tassi", "Rate-sensitive"), tone: "blue", k: "rate" });
+    if (has(/technolog|software|communication|semiconduct/)) tags.push({ label: T("Growth / Tech", "Growth / Tech"), tone: "indigo", k: "grw" });
+    if (beta >= 1.25) tags.push({ label: T("Alto beta", "High beta"), tone: "red", k: "cyc" });
+    else if (beta <= 0.85) tags.push({ label: T("Basso beta", "Low beta"), tone: "teal", k: "def" });
+    // dedup per etichetta, max 3
+    const seen = new Set();
+    return tags.filter(t => !seen.has(t.label) && seen.add(t.label)).slice(0, 3);
+  }
+  // frase che collega il profilo della società al regime macro corrente
+  function macroLink(c) {
+    const M = window.TQ_MACRO;
+    if (!M || M.regime == null) return "";
+    const IT = (window.TQ_LANG || "it") === "it";
+    const T = (it, en) => IT ? it : en;
+    const ks = macroProfile(c).map(t => t.k);
+    const lean = ks.includes("cyc") || ks.includes("grw") ? 1 : (ks.includes("def") ? -1 : 0);   // 1=ciclica, -1=difensiva
+    const quad = M.regime.quad;   // 0 Goldilocks, 1 Surriscaldamento, 2 Stagflazione, 3 Raffreddamento
+    // quanto il regime "premia" i ciclici (+) o le difensive (−)
+    const favCyc = [1, 0, -1, 0][quad];
+    const regName = T(["Goldilocks", "Surriscaldamento", "Stagflazione", "Raffreddamento"][quad], ["Goldilocks", "Overheating", "Stagflation", "Cooling"][quad]);
+    let verdict;
+    if (lean === 0) verdict = T("profilo neutro rispetto al ciclo.", "neutral profile versus the cycle.");
+    else if (lean * favCyc > 0) verdict = lean > 0 ? T("il regime attuale tende a premiare i profili ciclici come questo.", "the current regime tends to reward cyclical profiles like this one.") : T("il regime attuale tende a favorire i profili difensivi come questo.", "the current regime tends to favor defensive profiles like this one.");
+    else if (lean * favCyc < 0) verdict = lean > 0 ? T("in questo regime i profili ciclici come questo tendono a soffrire.", "in this regime cyclical profiles like this one tend to struggle.") : T("in questo regime le difensive contano meno, il rischio è essere troppo prudenti.", "in this regime defensives matter less; the risk is being too cautious.");
+    else verdict = T("regime misto per questo profilo.", "mixed regime for this profile.");
+    return `${T("Contesto macro", "Macro context")}: <b>${regName}</b> — ${verdict} <button class="pill-link" data-view="macro" type="button">${T("apri la Macro →", "open Macro →")}</button>`;
+  }
+
   function renderHeader(D) {
     const c = D.company;
     const logo = $("#coLogo");
@@ -831,6 +1054,11 @@
     logo.style.background = `linear-gradient(135deg, ${c.color1}, ${c.color2})`;
     $("#coName").textContent = c.name;
     $("#coMeta").textContent = `${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}`;
+    const tagsEl = $("#coTags");
+    if (tagsEl) tagsEl.innerHTML = macroProfile(c).map(t => `<span class="co-tag tag-${t.tone}">${t.label}</span>`).join("");
+    const macroEl2 = $("#coMacro");
+    if (macroEl2) macroEl2.innerHTML = macroLink(c);
+    updateCoPortfolio();
     const s = D.synth;
     $("#coKpis").innerHTML = `
       <div class="kpi"><div class="kpi-label">Prezzo</div><div class="kpi-value">${fmtPrice(c.price, c.currency)}</div><div class="kpi-sub">attuale</div></div>
@@ -1448,6 +1676,23 @@
           <div class="tp-card" style="border-color:var(--border-strong)"><div class="t">Fair value medio</div><div class="p">${fmtPrice(d.fair, cur)}</div><div class="d ${cls(d.upside)}">${signP(d.upside)}</div></div>
         </div>
       </div>
+      <div class="card whatif" data-whatif-panel>
+        <h3>E se… — sensitività interattiva</h3>
+        <div class="card-sub">Muovi le ipotesi e osserva come cambiano fair value e upside. I valori di partenza sono quelli del modello.</div>
+        <div class="wi-grid">
+          <label class="wi-row"><span class="wi-lab">WACC <b data-wi-out="wacc">${fmtP(W.wacc)}</b></span>
+            <input type="range" data-whatif="wacc" min="${Math.max(0.02, W.wacc - 0.03).toFixed(4)}" max="${(W.wacc + 0.03).toFixed(4)}" step="0.0005" value="${W.wacc.toFixed(4)}"></label>
+          <label class="wi-row"><span class="wi-lab">Crescita perpetua (g) <b data-wi-out="g">${fmtP(d.g)}</b></span>
+            <input type="range" data-whatif="g" min="0" max="${Math.min(W.wacc - 0.005, 0.06).toFixed(4)}" step="0.0025" value="${d.g.toFixed(4)}"></label>
+          <label class="wi-row"><span class="wi-lab">Exit multiple EV/Ebitda <b data-wi-out="exitM">${fmtX(d.exitM, 1)}</b></span>
+            <input type="range" data-whatif="exitM" min="3" max="35" step="0.5" value="${d.exitM.toFixed(1)}"></label>
+        </div>
+        <div class="wi-result">
+          <div class="wi-cell"><span class="wi-k">Fair value</span><span class="wi-v" data-wi-out="fair">${fmtPrice(d.fair, cur)}</span></div>
+          <div class="wi-cell"><span class="wi-k">Upside</span><span class="wi-v ${cls(d.upside)}" data-wi-out="upside">${signP(d.upside)}</span></div>
+          <button class="wi-reset" type="button" data-wi-reset>Ripristina</button>
+        </div>
+      </div>
       <div class="grid-2">
         <div class="card"><h3>Sensitivity — WACC × g (Gordon)</h3><div class="card-sub">Prezzo per azione al variare di WACC (righe) e crescita perpetua (colonne)</div>${heat(d.sensGordon, d.gRange, v => fmtP(v, 2), "WACC \\ g")}</div>
         <div class="card"><h3>Sensitivity — WACC × multiplo di uscita</h3><div class="card-sub">Prezzo per azione al variare di WACC (righe) e EV/Ebitda di uscita (colonne)</div>${heat(d.sensExit, d.mRange, v => fmtX(v, 0), "WACC \\ EV/Ebitda")}</div>
@@ -1458,19 +1703,13 @@
   // Esposto al boot loader: chiamato dopo il caricamento di data/companies.json
   window.TQ_init = () => {
     saveWatch(); renderBoard();
-    // dopo un cambio lingua torna ESATTAMENTE dov'era l'utente
+    // sezione da ripristinare dopo un cambio lingua (l'URL gestisce società/vista)
+    let restoreSec = null;
     try {
       const raw = sessionStorage.getItem("tq_restore");
-      if (raw) {
-        sessionStorage.removeItem("tq_restore");
-        const st = JSON.parse(raw);
-        if (st.view === "dashboard" && st.ticker && COMPANIES[st.ticker]) {
-          selectCompany(st.ticker);
-          if (st.sec) activateSection(st.sec);
-        } else if (st.view && st.view !== "landing" && st.view !== "dashboard" && VIEWS.includes(st.view)) {
-          showView(st.view);
-        }
-      }
+      if (raw) { sessionStorage.removeItem("tq_restore"); restoreSec = JSON.parse(raw).sec; }
     } catch (e) {}
+    applyHash();                       // apre la società/vista dall'URL (deep-link + persiste al cambio lingua)
+    if (restoreSec && current) activateSection(restoreSec);
   };
 })();

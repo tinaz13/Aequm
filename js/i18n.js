@@ -304,6 +304,16 @@
     "+ DCF dei flussi 1-10": "+ DCF of flows 1-10",
     "− Posizione Finanziaria Netta": "− Net financial position",
     "Sensitivity — WACC × multiplo di uscita": "Sensitivity — WACC × exit multiple",
+    "E se… — sensitività interattiva": "What if… — interactive sensitivity",
+    "Muovi le ipotesi e osserva come cambiano fair value e upside. I valori di partenza sono quelli del modello.":
+      "Move the assumptions and watch fair value and upside change. The starting values are the model's.",
+    "Crescita perpetua (g)": "Perpetual growth (g)",
+    "Exit multiple EV/Ebitda": "Exit EV/Ebitda multiple",
+    "Fair value": "Fair value",
+    "Ripristina": "Reset",
+    "Portafoglio": "Portfolio",
+    "Portafoglio simulato": "Simulated portfolio",
+    "Aggiungi al portafoglio": "Add to portfolio",
     "Prezzo per azione al variare di WACC (righe) e crescita perpetua (colonne)":
       "Price per share as WACC (rows) and perpetual growth (columns) vary",
     "Prezzo per azione al variare di WACC (righe) e EV/Ebitda di uscita (colonne)":

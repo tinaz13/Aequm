@@ -43,6 +43,11 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Macro</span>
     </button>
+    <button data-view="portfolio" title="Portafoglio">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" stroke="currentColor" stroke-width="2"/></svg>
+      <span class="nav-label">Portafoglio</span>
+      <span class="side-badge" id="portCount"></span>
+    </button>
   </nav>
   <div class="settings" id="settings">
     <button class="settings-btn" id="settingsToggle" aria-expanded="false" title="Impostazioni">
@@ -235,6 +240,15 @@
   <div id="newsList"></div>
 </section>
 
+<!-- PORTAFOGLIO -->
+<section id="portfolio" class="view allstocks hidden">
+  <div class="allstocks-head">
+    <h2 class="allstocks-title">Portafoglio simulato</h2>
+    <span class="allstocks-count" id="portHeadCount"></span>
+  </div>
+  <div id="portfolioBody"></div>
+</section>
+
 <!-- MACRO -->
 <section id="macro" class="view allstocks hidden">
   <div class="allstocks-head">
@@ -255,10 +269,15 @@
       <div>
         <h2 class="co-name" id="coName">—</h2>
         <div class="co-meta" id="coMeta">—</div>
+        <div class="co-tags" id="coTags"></div>
       </div>
-      <button class="watch-btn" id="coWatch" aria-label="Aggiungi alla watchlist">☆</button>
+      <div class="co-actions">
+        <button class="watch-btn" id="coPortfolio" aria-label="Aggiungi al portafoglio" title="Portafoglio">＋</button>
+        <button class="watch-btn" id="coWatch" aria-label="Aggiungi alla watchlist">☆</button>
+      </div>
     </div>
     <div class="co-kpis" id="coKpis"></div>
+    <div class="co-macro" id="coMacro"></div>
   </header>
 
   <div class="section-nav-wrap">

@@ -618,5 +618,18 @@ const Engine = (() => {
     return { company: c, r, bp, fp, matrix, liq, qual, mult, peer, wacc, dcf, synth };
   }
 
-  return { computeAll, numberToRating };
+  // Ricalcolo rapido del fair value DCF con parametri "what-if" (per gli slider
+  // di sensitività): riusa i flussi già calcolati e cambia solo WACC, g, exit
+  // multiple. Replica esattamente la logica di dcfCalc (Gordon + exit, media).
+  function dcfWhatIf(D, p) {
+    const d = D.dcf, sh = D.company.shares, P = D.company.price, Y = 10;
+    const dcfValue = npv(p.wacc, d.fcff);
+    const terminalFCFF = d.nopat[Y - 1] * (1 + p.g) * (1 - p.g / d.terminalROE);
+    const fairGordon = ((terminalFCFF / (p.wacc - p.g)) / Math.pow(1 + p.wacc, 11) + dcfValue - d.bridge) / sh;
+    const fairExit = ((d.ebitda[Y - 1] * p.exitM) / Math.pow(1 + p.wacc, 10) + dcfValue - d.bridge) / sh;
+    const fair = (fairGordon + fairExit) / 2;
+    return { fairGordon, fairExit, fair, upside: fair / P - 1 };
+  }
+
+  return { computeAll, numberToRating, dcfWhatIf };
 })();
