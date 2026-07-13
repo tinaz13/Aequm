@@ -410,16 +410,19 @@
     // ---- curva dei rendimenti: oggi vs 6 mesi fa ----
     let curveCard = "";
     if (M.curve) {
-      const c = M.curve, W = 440, H = 160, pL = 38, pB = 22, pT = 10, pR = 14;
+      const c = M.curve, W = 520, H = 208, pL = 46, pB = 28, pT = 16, pR = 16;
       const all = c.now.concat(c.prev.filter(v => v != null));
-      const min = Math.min(...all) - 0.15, max = Math.max(...all) + 0.15, span = max - min;
+      const min = Math.min(...all) - 0.2, max = Math.max(...all) + 0.2, span = (max - min) || 1;
       const X = i => pL + i * (W - pL - pR) / (c.labels.length - 1);
       const Y = v => pT + (H - pT - pB) * (1 - (v - min) / span);
+      let grid = "";
+      for (let k = 0; k <= 3; k++) { const gv = min + span * k / 3, yy = Y(gv); grid += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/><text x="${pL - 8}" y="${yy + 4}" text-anchor="end" fill="#6e6e73" font-size="11">${fmtN(gv, 1)}%</text>`; }
+      const area = `<polygon points="${X(0)},${Y(min)} ${c.now.map((v, i) => `${X(i)},${Y(v)}`).join(" ")} ${X(c.now.length - 1)},${Y(min)}" fill="url(#curveGrad)"/>`;
       const line = (pts, color, dash) =>
-        `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2"${dash ? ' stroke-dasharray="4 4"' : ""}/>` +
-        pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="2.6" fill="${color}"/>`).join("");
-      const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 5}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${l}</text>`).join("");
-      const ylab = [min + 0.15, max - 0.15].map(v => `<text x="${pL - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${fmtN(v, 1)}%</text>`).join("");
+        `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="5 4"' : ""}/>` +
+        pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.4" fill="${color}"/>`).join("");
+      const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" fill="#a1a1a6" font-size="12" font-weight="600">${l}</text>`).join("");
+      const defs = `<defs><linearGradient id="curveGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a84ff" stop-opacity="0.26"/><stop offset="1" stop-color="#0a84ff" stop-opacity="0"/></linearGradient></defs>`;
       const vClass = c.verdict === "in irripidimento" ? "pos" : (c.verdict === "in appiattimento" ? "neg" : "muted");
       const chgCell = (n, p) => { const d = (n != null && p != null) ? n - p : null; return d == null ? "" : `<span class="${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "+" : ""}${fmtN(d, 2)}</span>`; };
       const rows = c.labels.map((l, i) =>
@@ -427,7 +430,7 @@
       curveCard = `<div class="card"><h3>Curva dei rendimenti (USA)${info("_curva")}</h3>
         <div class="card-sub"><span>2s10s oggi:</span> <b>${fmtN(c.s2s10_now, 2)} pp</b>${c.s2s10_prev != null ? ` · <span>6 mesi fa:</span> <b>${fmtN(c.s2s10_prev, 2)}</b>` : ""} · <b class="${vClass}">${c.verdict}</b></div>
         <div class="curve-layout">
-          <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${ylab}${xlab}${line(c.prev, "#6e6e73", true)}${line(c.now, "#0a84ff", false)}</svg>
+          <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${defs}${grid}${xlab}${area}${line(c.prev, "#8e8e93", true)}${line(c.now, "#0a84ff", false)}</svg>
           <table class="curve-tbl"><thead><tr><th>Scadenza</th><th>oggi</th><th>6 mesi fa</th><th>Δ</th></tr></thead><tbody>${rows}</tbody></table>
         </div>
         <div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span><span>oggi</span></span><span class="li"><span class="sw" style="background:#6e6e73"></span><span>6 mesi fa</span></span></div></div>`;
