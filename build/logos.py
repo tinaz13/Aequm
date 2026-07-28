@@ -74,6 +74,7 @@ def fetch_logo(ticker, dest, force=False):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     with open(dest, "wb") as f:
         f.write(blob)
+    prepare_for_dark(dest)          # adatta subito il logo al fondo nero
     return "ok"
 
 
@@ -142,6 +143,168 @@ def _png_pixels(path):
     return out
 
 
+# ----------------------------------------------------------------------
+# Preparazione dei loghi per il fondo NERO del sito
+# ----------------------------------------------------------------------
+# I loghi del CDN sono pensati per fondo chiaro: 81 su 191 hanno uno sfondo
+# bianco "cotto" dentro il PNG (su nero si vedrebbe un rettangolo) e diversi
+# marchi sono neri (invisibili sul nero). Qui si fanno due cose:
+#   1. si toglie lo sfondo, ma solo la regione CONNESSA ai bordi — un
+#      riempimento a partire dal perimetro — così le parti bianche INTERNE
+#      al marchio (una lettera in negativo dentro un cerchio) restano;
+#   2. i marchi scuri e monocromatici vengono portati a bianco; quelli molto
+#      scuri ma colorati vengono solo schiariti, per non falsare i colori
+#      del brand (invertire il blu darebbe giallo).
+# Si scrive con la sola libreria standard: niente Pillow da installare.
+# ----------------------------------------------------------------------
+def _write_png(path, w, h, px):
+    """Scrive un PNG RGBA a 8 bit (filtro 0, nessuna predizione)."""
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)                                  # filtro "None" per riga
+        for x in range(w):
+            raw.extend(px[y * w + x])
+    def chunk(typ, data):
+        c = struct.pack(">I", len(data)) + typ + data
+        return c + struct.pack(">I", zlib.crc32(typ + data) & 0xFFFFFFFF)
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+           + chunk(b"IEND", b""))
+    with open(path, "wb") as f:
+        f.write(png)
+
+
+def _png_size(path):
+    d = open(path, "rb").read(33)
+    w, h = struct.unpack(">II", d[16:24])
+    return w, h
+
+
+def _strip_background(px, w, h):
+    """Rende trasparente lo sfondo connesso ai bordi. Ritorna True se ha agito."""
+    # colore di sfondo: il più frequente lungo il perimetro
+    bordo = {}
+    for x in range(w):
+        for y in (0, h - 1):
+            p = px[y * w + x]
+            if p[3] > 200:
+                bordo[p[:3]] = bordo.get(p[:3], 0) + 1
+    for y in range(h):
+        for x in (0, w - 1):
+            p = px[y * w + x]
+            if p[3] > 200:
+                bordo[p[:3]] = bordo.get(p[:3], 0) + 1
+    if not bordo:
+        return False
+    # colore di sfondo = il più frequente, ma il confronto si fa per VICINANZA:
+    # molti loghi hanno un bianco leggermente variabile (#fff, #eff, #f0f0f2…)
+    # e pretendere un colore identico farebbe fallire il riconoscimento
+    bg = max(bordo, key=bordo.get)
+    perimetro = 2 * (w + h)
+    simili = sum(n for col, n in bordo.items()
+                 if abs(col[0] - bg[0]) + abs(col[1] - bg[1]) + abs(col[2] - bg[2]) <= 40)
+    if simili < perimetro * 0.5:           # bordo non uniforme: niente sfondo da togliere
+        return False
+
+    def vicino(p, tol):
+        return (abs(p[0] - bg[0]) + abs(p[1] - bg[1]) + abs(p[2] - bg[2])) <= tol
+
+    TOL, TOL_SFUMA = 40, 150
+    visti = bytearray(w * h)
+    stack = []
+    for x in range(w):
+        for y in (0, h - 1):
+            stack.append(y * w + x)
+    for y in range(h):
+        for x in (0, w - 1):
+            stack.append(y * w + x)
+    while stack:
+        i = stack.pop()
+        if visti[i]:
+            continue
+        p = px[i]
+        if p[3] < 40 or vicino(p, TOL):
+            visti[i] = 1
+            px[i] = (p[0], p[1], p[2], 0)
+            y, x = divmod(i, w)
+            if x > 0: stack.append(i - 1)
+            if x < w - 1: stack.append(i + 1)
+            if y > 0: stack.append(i - w)
+            if y < h - 1: stack.append(i + w)
+        else:
+            visti[i] = 1
+            # bordo antialiasato: alfa proporzionale alla distanza dallo sfondo
+            d = abs(p[0] - bg[0]) + abs(p[1] - bg[1]) + abs(p[2] - bg[2])
+            if d < TOL_SFUMA:
+                px[i] = (p[0], p[1], p[2], int(p[3] * (d - TOL) / (TOL_SFUMA - TOL)))
+    return True
+
+
+def _visible_stats(px):
+    """(luminanza, saturazione, canale più acceso) dei pixel non trasparenti.
+
+    Per la visibilità su NERO conta il canale più acceso, non la luminanza:
+    un rosso pieno (255,0,0) ha luminanza bassa ma si vede benissimo.
+    """
+    vis = [p for p in px if p[3] > 40]
+    if not vis:
+        return None, None, None
+    lum = sum(0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2] for p in vis) / len(vis)
+    sat = sum(max(p[:3]) - min(p[:3]) for p in vis) / len(vis)
+    mx = sum(max(p[:3]) for p in vis) / len(vis)
+    return lum, sat, mx
+
+
+def _lighten_for_dark_bg(px):
+    """Marchi scuri -> visibili sul nero. Ritorna l'operazione applicata."""
+    lum, sat, mx = _visible_stats(px)
+    if lum is None:
+        return "nessuna"
+
+    # Immagine ancora tutta opaca: non è un marchio ritagliato ma un riquadro
+    # intero. Toccarla sarebbe controproducente — schiarire un'immagine dal
+    # fondo scuro (LVMH, AB InBev) la trasformerebbe in un rettangolo chiaro
+    # ben visibile, mentre così com'è si fonde col nero della pagina.
+    trasparenti = sum(1 for p in px if p[3] <= 40)
+    if trasparenti < len(px) * 0.15:
+        return "nessuna"
+
+    if mx >= 95:
+        return "nessuna"                               # già visibile sul nero
+    if sat < 45:
+        # monocromatico: si inverte, il nero diventa bianco (l'alfa resta)
+        for i, p in enumerate(px):
+            if p[3] > 0:
+                px[i] = (255 - p[0], 255 - p[1], 255 - p[2], p[3])
+        return "invertito"
+    # colorato ma cupo: si alza la luminosità mantenendo la tinta
+    k = 115.0 / max(mx, 1.0)
+    for i, p in enumerate(px):
+        if p[3] > 0:
+            px[i] = (min(255, int(p[0] * k)), min(255, int(p[1] * k)), min(255, int(p[2] * k)), p[3])
+    return "schiarito"
+
+
+def prepare_for_dark(path):
+    """Adatta un logo al fondo nero. Ritorna una descrizione di cosa ha fatto."""
+    try:
+        px = _png_pixels(path)
+        w, h = _png_size(path)
+    except Exception:
+        return "illeggibile"
+    if not px or len(px) != w * h:
+        return "illeggibile"
+    px = list(px)
+    tolto = _strip_background(px, w, h)
+    op = _lighten_for_dark_bg(px)
+    try:
+        _write_png(path, w, h, px)
+    except Exception:
+        return "scrittura fallita"
+    return ("sfondo tolto·" if tolto else "") + op
+
+
 def logo_tone(path):
     """'dark' (serve piastrella chiara) · 'light' (serve fondo scuro) · 'mid'.
 
@@ -187,7 +350,20 @@ def main():
     ap.add_argument("--force", action="store_true", help="riscarica anche i loghi già presenti")
     ap.add_argument("--tickers", nargs="*", help="scarica solo questi ticker")
     ap.add_argument("--sleep", type=float, default=0.15, help="pausa tra una richiesta e l'altra")
+    ap.add_argument("--reprocess", action="store_true",
+                    help="rielabora per il fondo nero i loghi già presenti (non scarica)")
     args = ap.parse_args()
+
+    if args.reprocess:
+        conta = {}
+        for f in sorted(glob.glob(os.path.join(LOGO_DIR, "*.png"))):
+            esito = prepare_for_dark(f)
+            conta[esito] = conta.get(esito, 0) + 1
+        for k in sorted(conta):
+            print(f"  {k}: {conta[k]}")
+        tones = write_manifest()
+        print(f"js/logos-data.js aggiornato ({len(tones)} loghi)")
+        return
 
     tickers = args.tickers if args.tickers else load_tickers()
     os.makedirs(LOGO_DIR, exist_ok=True)

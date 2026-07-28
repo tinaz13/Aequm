@@ -235,20 +235,30 @@ def fetch_company(ticker):
     fin_ccy = (info.get("financialCurrency") or info.get("currency") or "USD").upper()
     quote_ccy, sub_unit = _normalize_ccy(info.get("currency"))
 
-    def to_fin(value, when=None):
-        """Prezzo dalla valuta di quotazione a quella di bilancio."""
+    def _convert(value, when, sub):
         if value is None:
             return None
-        v = value * sub_unit                       # penny -> sterline
+        v = value * sub
         if quote_ccy == fin_ccy:
             return v
         rate = _fx_rate(quote_ccy, fin_ccy, when)
         return v * rate if rate else None
 
+    def to_fin(value, when=None):
+        """PREZZI: quotati nella sotto-unità (penny) -> valuta di bilancio."""
+        return _convert(value, when, sub_unit)
+
+    def to_fin_cap(value, when=None):
+        """CAPITALIZZAZIONE: Yahoo la dà già nell'unità PRINCIPALE (sterline,
+        non penny) anche quando il prezzo è in penny. Applicarle la stessa
+        divisione per 100 del prezzo la sottostimava di 100 volte e, di
+        conseguenza, faceva sbagliare di 100 volte il numero di azioni."""
+        return _convert(value, when, 1.0)
+
     bal_by_year = {r["calendarYear"]: r for r in balance}
     shares_now = _f(info.get("sharesOutstanding"))
     price = to_fin(_f(info.get("currentPrice")) or _f(info.get("regularMarketPrice")))
-    mktcap = to_fin(_f(info.get("marketCap")))
+    mktcap = to_fin_cap(_f(info.get("marketCap")))
 
     # Azioni: nelle società con più categorie di titoli (es. Volkswagen, che ha
     # ordinarie VOW.DE e privilegiate VOW3.DE) Yahoo riporta in

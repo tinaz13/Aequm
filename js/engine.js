@@ -509,7 +509,11 @@ const Engine = (() => {
       peer: { ok: true, reason: "" },
       dcf:  { ok: true, reason: "" },
     };
-    if (inLoss) out.mult = { ok: false, reason: "società in perdita: multipli non applicabili" };
+    // Esclusioni "strutturali" (hard): il metodo non è proprio applicabile a
+    // questa società. Le altre sono "morbide" (soft): il metodo funzionerebbe
+    // ma il risultato è poco affidabile. La salvaguardia in fondo può
+    // riabilitare solo le seconde.
+    if (inLoss) out.mult = { ok: false, hard: true, reason: "società in perdita: multipli non applicabili" };
     else if (fwdCagr > 0.25) out.mult = { ok: false, reason: "growth stock (CAGR atteso " + Math.round(fwdCagr * 100) + "%): i multipli storici sono fuorvianti" };
     // de-rating strutturale: se il titolo tratta a meno della METÀ del multiplo di
     // riferimento, la convergenza assunta dai metodi relativi è quasi sempre
@@ -534,10 +538,22 @@ const Engine = (() => {
     // un target nullo o negativo (es. PFN che supera l'EV implicito) non è un prezzo:
     // va escluso come "non calcolabile", non mediato con gli altri metodi
     if (out.mult.ok && (!isNum(mult.target) || mult.target <= 0))
-      out.mult = { ok: false, reason: "target non calcolabile (valore implicito negativo)" };
+      out.mult = { ok: false, hard: true, reason: "target non calcolabile (valore implicito negativo)" };
     if (out.peer.ok && (!isNum(peer.target) || peer.target <= 0))
-      out.peer = { ok: false, reason: "target non calcolabile (la PFN supera l'EV implicito dai peer)" };
-    if (!isNum(dcf.fair) || dcf.fair <= 0) out.dcf = { ok: false, reason: "DCF non calcolabile con le ipotesi correnti" };
+      out.peer = { ok: false, hard: true, reason: "target non calcolabile (la PFN supera l'EV implicito dai peer)" };
+    if (!isNum(dcf.fair) || dcf.fair <= 0) out.dcf = { ok: false, hard: true, reason: "DCF non calcolabile con le ipotesi correnti" };
+
+    // Enterprise value negativo: la posizione finanziaria netta supera la
+    // capitalizzazione (tipico di banche e assicurazioni, dove le passività
+    // non sono debito ma raccolta e riserve tecniche). Tutto l'impianto EV →
+    // equity perde significato: il ponte "meno la PFN" aggiungerebbe più volte
+    // il valore di borsa, gonfiando i target. Nessuno dei tre metodi si applica.
+    if (evNow <= 0) {
+      const why = "enterprise value negativo: i metodi basati sull'EV non si applicano a questa struttura di bilancio";
+      out.mult = { ok: false, hard: true, reason: why };
+      out.peer = { ok: false, hard: true, reason: why };
+      out.dcf = { ok: false, hard: true, reason: why };
+    }
     // esclusione outlier: target che devia >75% dalla mediana dei metodi validi
     const vals = [["mult", mult.target], ["peer", peer.target], ["dcf", dcf.fair]]
       .filter(([k, v]) => out[k].ok && isNum(v) && v > 0);
@@ -548,8 +564,31 @@ const Engine = (() => {
         if (Math.abs(v / med - 1) > 0.75) out[k] = { ok: false, reason: "target fuori scala rispetto agli altri metodi (>±75% dalla mediana)" };
       }
     }
-    // salvaguardia: almeno un metodo deve restare
-    if (!out.mult.ok && !out.peer.ok && !out.dcf.ok) out.dcf = { ok: true, reason: "" };
+    // Salvaguardia: almeno un metodo dovrebbe restare — ma solo riabilitando
+    // un'esclusione MORBIDA con un target valido. Prima si riabilitava il DCF
+    // comunque, anche quando era stato escluso perché non calcolabile: bastava
+    // un fair value negativo per ritrovarsi un "target price" sotto zero.
+    if (!out.mult.ok && !out.peer.ok && !out.dcf.ok) {
+      const candidati = [["dcf", dcf.fair], ["mult", mult.target], ["peer", peer.target]];
+      for (const [k, v] of candidati) {
+        if (!out[k].hard && isNum(v) && v > 0) { out[k] = { ok: true, reason: "" }; break; }
+      }
+    }
+
+    // Ultimo controllo di attendibilità: con meno di tre metodi non c'è modo di
+    // incrociare i risultati, e se quel che resta vale più del triplo del prezzo
+    // di borsa si tratta quasi sempre di una rottura del modello (bilanci con
+    // finanziaria interna, stime fuori scala), non di un'occasione. Meglio
+    // dichiarare la valutazione non attendibile che esporre un upside assurdo.
+    const validi = [["mult", mult.target], ["peer", peer.target], ["dcf", dcf.fair]]
+      .filter(([k, v]) => out[k].ok && isNum(v) && v > 0);
+    if (validi.length > 0 && validi.length < 3 && c.price > 0) {
+      const medio = validi.reduce((a, [, v]) => a + v, 0) / validi.length;
+      if (medio / c.price > 3) {
+        for (const [k] of validi)
+          out[k] = { ok: false, hard: true, reason: "valutazione non attendibile: il target supera di oltre tre volte il prezzo di mercato con meno di tre metodi a confronto" };
+      }
+    }
     return out;
   }
 

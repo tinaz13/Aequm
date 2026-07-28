@@ -322,6 +322,10 @@
     "target non calcolabile (valore implicito negativo)": "target not computable (negative implied value)",
     "target non calcolabile (la PFN supera l'EV implicito dai peer)": "target not computable (net debt exceeds the peer-implied EV)",
     "DCF non calcolabile con le ipotesi correnti": "DCF not computable with current assumptions",
+    "enterprise value negativo: i metodi basati sull'EV non si applicano a questa struttura di bilancio":
+      "negative enterprise value: EV-based methods do not apply to this balance sheet structure",
+    "valutazione non attendibile: il target supera di oltre tre volte il prezzo di mercato con meno di tre metodi a confronto":
+      "valuation not reliable: the target exceeds three times the market price with fewer than three methods to cross-check",
     "target fuori scala rispetto agli altri metodi (>±75% dalla mediana)": "target out of range vs the other methods (>±75% from the median)",
     "Target price con metodo dei multipli storici": "Target price with the historical multiples method",
     "Target price con peer analysis": "Target price with peer analysis",

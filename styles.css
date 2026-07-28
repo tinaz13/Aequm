@@ -329,30 +329,12 @@ button { font-family: inherit; cursor: pointer; }
 /* ---- piastrella del logo reale (assets/logos/) ----
    lo sfondo si adatta al tono del logo: uno scuro sparirebbe sul nero,
    uno bianco sparirebbe sul bianco (tono calcolato da build/logos.py) */
-.logo-tile { overflow: hidden; padding: 7px; }
+/* Logo pulito direttamente sul nero, senza piastrella: i file in
+   assets/logos/ sono già preparati per il fondo scuro da build/logos.py
+   (sfondo rimosso, marchi neri portati a bianco). */
+.logo-tile { background: none; box-shadow: none; padding: 2px; }
 .logo-tile img { width: 100%; height: 100%; object-fit: contain; display: block; }
-/* Piastrella chiara "smorzata": non bianco pieno (troppo stacco sul nero OLED)
-   ma un grigio perla con luce dall'alto e un'ombra che la appoggia allo sfondo.
-   L'immagine viene leggermente desaturata e schiarita per legare col fondo. */
-.logo-tile.tone-dark, .logo-tile.tone-mid {
-  background: linear-gradient(168deg, #e9e9ee 0%, #c9c9d2 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.65),
-    inset 0 0 0 1px rgba(0,0,0,0.05),
-    0 3px 10px -3px rgba(0,0,0,0.75);
-}
-.logo-tile.tone-dark img, .logo-tile.tone-mid img { filter: saturate(0.92) contrast(0.96); }
-/* loghi già chiari: restano su una superficie scura translucida */
-.logo-tile.tone-light {
-  background: rgba(255,255,255,0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.10),
-    inset 0 0 0 1px var(--border);
-}
-.board-card:hover .logo-tile.tone-dark, .board-card:hover .logo-tile.tone-mid {
-  background: linear-gradient(168deg, #f2f2f6 0%, #d6d6de 100%);
-}
-#coLogo.logo-tile { padding: 11px; }
+#coLogo.logo-tile { padding: 0; }
 .bc-main { flex: 1; min-width: 0; }
 .bc-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bc-tag { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
