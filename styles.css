@@ -616,48 +616,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .watch-btn.on { color: var(--yellow); }
 .watch-btn:active { transform: scale(0.92); }
 
-/* ============ News ============ */
-.news-item {
-  display: flex; gap: 14px; align-items: flex-start;
-  padding: 16px 18px; margin-bottom: 12px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  text-decoration: none; color: var(--text);
-  transition: background .2s, border-color .2s, transform .15s;
-}
-.news-item:hover { background: var(--surface-2); border-color: var(--border-strong); transform: translateY(-1px); }
-.ni-logo {
-  width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
-  display: grid; place-items: center; font-size: 15px; font-weight: 800; color: #fff;
-}
-.ni-bbg { background: #000; border: 1px solid var(--border-strong); font-family: Georgia, "Times New Roman", serif; }
-.news-day {
-  margin: 26px 2px 12px; font-size: 12px; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.09em; color: var(--text-3);
-}
-.news-day:first-child { margin-top: 4px; }
-
-/* ============ Recap Bloomberg completo (articolo leggibile in pagina) ============ */
-.digest {
-  margin-bottom: 14px; border: 1px solid var(--border); border-radius: 18px;
-  background: var(--surface); overflow: hidden;
-}
-.digest summary {
-  display: flex; align-items: center; gap: 14px; padding: 16px 18px;
-  cursor: pointer; list-style: none; transition: background .2s;
-}
-.digest summary::-webkit-details-marker { display: none; }
-.digest summary:hover { background: var(--surface-2); }
-.dg-head { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.dg-kick { font-size: 11.5px; color: var(--text-3); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
-.dg-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; }
-.dg-chev { color: var(--text-3); font-size: 14px; transition: transform .2s; flex-shrink: 0; }
-.digest[open] .dg-chev { transform: rotate(180deg); }
-.dg-body { padding: 4px 22px 20px; border-top: 1px solid var(--border); }
-.dg-sub { margin-top: 14px; color: var(--text-2); font-size: 15px; font-style: italic; }
-.dg-h {
-  margin: 26px 0 10px; font-size: 13px; font-weight: 800; color: var(--blue);
-  text-transform: uppercase; letter-spacing: 0.07em;
-}
 .dg-p { margin: 0 0 12px; font-size: 15px; line-height: 1.65; color: var(--text-2); }
 .dg-ul { margin: 0 0 6px; padding-left: 20px; }
 .dg-ul li { margin-bottom: 9px; font-size: 15px; line-height: 1.55; color: var(--text-2); }
@@ -674,14 +632,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .dgs:hover { border-color: var(--border-strong); background: rgba(255,255,255,0.045); }
 .dgs-n { color: var(--text-3); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dgs b { font-size: 13.5px; }
-.dg-quote { margin: 6px 0 12px; padding: 14px 18px; border-left: 3px solid var(--blue); background: rgba(255,255,255,0.03); border-radius: 0 12px 12px 0; }
-.dg-quote blockquote { font-size: 16.5px; line-height: 1.5; font-weight: 600; }
-.dg-quote figcaption { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
-.dg-big { font-size: 44px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 10px; background: linear-gradient(100deg, var(--blue), var(--indigo)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.dg-foot { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--border); }
-.dg-foot a { font-size: 12.5px; color: var(--text-3); text-decoration: none; }
-.dg-foot a:hover { color: var(--text-2); }
-
 /* ============ Vista Macro (ciclo economico + indicatori) ============ */
 #macroBody .card { margin-bottom: 16px; }
 
@@ -812,21 +762,7 @@ h3 .info { margin-left: 8px; }
 .macro-credit { margin: 18px 4px 0; font-size: 11.5px; color: var(--text-3); text-align: center; }
 
 
-/* tag di sensibilità macro + collegamento nella scheda società */
 .co-actions { display: flex; gap: 8px; margin-left: auto; align-items: flex-start; }
-.co-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.co-tag { font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
-.tag-green { background: rgba(48,209,88,0.14); color: #30d158; }
-.tag-orange { background: rgba(255,159,10,0.14); color: #ff9f0a; }
-.tag-blue { background: rgba(10,132,255,0.14); color: #0a84ff; }
-.tag-indigo { background: rgba(94,92,230,0.18); color: #9b99f2; }
-.tag-red { background: rgba(255,69,58,0.14); color: #ff453a; }
-.tag-teal { background: rgba(100,210,255,0.14); color: #64d2ff; }
-.co-macro { margin-top: 14px; font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
-.co-macro b { color: var(--text); }
-.co-macro:empty { display: none; }
-.pill-link { background: none; border: none; color: var(--blue); font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
-.pill-link:hover { text-decoration: underline; }
 
 
 /* recap "La lettura di oggi" */
@@ -859,11 +795,6 @@ h3 .info { margin-left: 8px; }
 .pb-watch { margin-top: 18px; }
 .pb-note { margin-top: 18px; font-size: 11.5px; color: var(--text-3); }
 @media (max-width: 640px) { .pb-grid { grid-template-columns: 1fr; } }
-.ni-body { min-width: 0; }
-.ni-meta { font-size: 11.5px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-.ni-meta b { color: var(--text-2); }
-.ni-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin-top: 3px; }
-.ni-text { font-size: 13px; color: var(--text-2); margin-top: 4px; }
 
 /* ============ Sidebar responsive (mobile: barra in alto) ============ */
 @media (max-width: 860px) {

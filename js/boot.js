@@ -16,7 +16,6 @@
     if (!companies || typeof companies !== "object" || !Object.keys(companies).length) return false;
     Object.keys(COMPANIES).forEach(k => delete COMPANIES[k]);
     Object.assign(COMPANIES, companies);
-    window.TQ_NEWS = (raw && raw.news) || {};
     const when = raw && raw.generatedAt ? new Date(raw.generatedAt) : null;
     const n = Object.keys(companies).length;
     const loc = window.TQ_LOCALE || "it-IT";

@@ -168,94 +168,6 @@
       : `<div class="empty-note">${emptyMsg}</div>`;
   }
 
-  // ---- News: dalla pipeline dati (endpoint FMP a pagamento) ----
-  function renderNews() {
-    const box = $("#newsList");
-    if (!box) return;
-    const NEWS = window.TQ_NEWS || {};
-    // 1) recap Bloomberg COMPLETI (letti dalla mail): un articolo per giorno,
-    //    l'ultimo aperto e i precedenti ripiegati
-    const digests = (NEWS._market || []).filter(d => d && d.subject);
-    // 2) news per-ticker (arriveranno col piano FMP a pagamento)
-    let items = [];
-    for (const [t, arr] of Object.entries(NEWS)) {
-      if (t === "_market") continue;
-      const c = COMPANIES[t];
-      for (const n of (arr || [])) items.push({ ...n, t, cname: c ? c.name : t, c1: c ? c.color1 : "#0a84ff", c2: c ? c.color2 : "#5e5ce6" });
-    }
-    items.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-    items = items.slice(0, 200);
-    const countEl = $("#newsCount");
-    if (countEl) countEl.textContent = digests.length ? `${digests.length} recap` : (items.length ? `${items.length} notizie` : "");
-    if (!digests.length && !items.length) {
-      box.innerHTML = `<div class="empty-note">Le news dei titoli su FMP richiedono il piano a pagamento.<br>Quando attiverai il piano, verranno scaricate automaticamente a ogni aggiornamento dati e appariranno qui.</div>`;
-      return;
-    }
-
-    const dayLabel = ds => {
-      const d = new Date((ds || "").slice(0, 10) + "T00:00:00");
-      return isFinite(d) ? d.toLocaleDateString(LOC(), { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : ds;
-    };
-    const h4 = t => `<h4 class="dg-h">${t}</h4>`;
-    const ul = arr => `<ul class="dg-ul">${arr.map(x => `<li>${x}</li>`).join("")}</ul>`;
-    const digestHTML = (d, open) => {
-      // in italiano usa la traduzione fatta in pipeline (d.tr); in inglese l'originale
-      const IT = (window.TQ_LANG || "it") === "it";
-      const t = (IT && d.tr) ? d.tr : {};
-      const pick = k => (t[k] != null && (!Array.isArray(t[k]) || t[k].length)) ? t[k] : d[k];
-      const essay = (IT && t.essay) || d.essay;
-      const quote = (IT && t.quote) ? { ...d.quote, ...t.quote } : d.quote;
-      const number = (IT && t.number) ? { ...d.number, ...t.number } : d.number;
-      const H = { five: IT ? "Le cinque cose da sapere" : "Five things you need to know",
-                  move: IT ? "Titoli in movimento" : "On the move",
-                  reading: IT ? "Cosa stiamo leggendo" : "What we're reading" };
-      let b = "";
-      if (pick("subtitle")) b += `<p class="dg-sub">${pick("subtitle")}</p>`;
-      if (d.snapshot && d.snapshot.length)
-        b += `<div class="dg-snap">${d.snapshot.map(s =>
-          `<div class="dgs"><span class="dgs-n">${s.name}</span><b>${s.value}</b><span class="${(s.chg || "").startsWith("-") ? "neg" : "pos"}">${s.chg}</span></div>`).join("")}</div>`;
-      const five = pick("five"), move = pick("move"), reading = pick("reading");
-      if (five && five.length) b += h4(H.five) + ul(five);
-      if (essay) b += h4(essay.heading) + essay.paras.map(p => `<p class="dg-p">${p}</p>`).join("");
-      if (move && move.length) b += h4(H.move) + ul(move);
-      if (quote) b += h4(quote.heading) +
-        `<figure class="dg-quote"><blockquote>${quote.quote}</blockquote>${quote.who ? `<figcaption>${quote.who}</figcaption>` : ""}</figure>` +
-        (quote.text ? `<p class="dg-p">${quote.text}</p>` : "");
-      if (number) {
-        const [first, ...rest] = number.paras;
-        b += h4(number.heading) + (first && first.length <= 12 ? `<div class="dg-big">${first}</div>` : `<p class="dg-p">${first || ""}</p>`) +
-          rest.map(p => `<p class="dg-p">${p}</p>`).join("");
-      }
-      if (reading && reading.length) b += h4(H.reading) + ul(reading);
-      b += `<div class="dg-foot"><a href="${d.url}" target="_blank" rel="noopener noreferrer">Apri l'originale su Bloomberg ↗</a></div>`;
-      return `<details class="digest"${open ? " open" : ""}>
-        <summary>
-          <span class="ni-logo ni-bbg">B</span>
-          <span class="dg-head"><span class="dg-kick">Bloomberg · Markets Daily · ${dayLabel(d.date)}</span><span class="dg-title">${pick("title")}</span></span>
-          <span class="dg-chev" aria-hidden="true">▾</span>
-        </summary>
-        <div class="dg-body">${b}</div>
-      </details>`;
-    };
-
-    let lastDay = null;
-    const daySep = n => {
-      const day = (n.date || "").slice(0, 10);
-      if (!day || day === lastDay) return "";
-      lastDay = day;
-      return `<div class="news-day">${dayLabel(day)}</div>`;
-    };
-    box.innerHTML = digests.map((d, i) => digestHTML(d, i === 0)).join("") + items.map(n => daySep(n) + `
-      <a class="news-item" href="${n.url}" target="_blank" rel="noopener noreferrer">
-        <div class="ni-logo" style="background:linear-gradient(135deg,${n.c1},${n.c2})">${n.t[0]}</div>
-        <div class="ni-body">
-          <div class="ni-meta"><b>${n.t}</b> · ${n.cname}${n.site ? " · " + n.site : ""}${n.date ? " · " + n.date.replace("T", " ") : ""}</div>
-          <div class="ni-title">${n.title}</div>
-          ${n.text ? `<div class="ni-text">${n.text}…</div>` : ""}
-        </div>
-      </a>`).join("");
-  }
-
   // ============================================================
   // Vista MACRO: fase del ciclo (FRED) + indicatori + contesto
   // ============================================================
@@ -517,13 +429,12 @@
   }
 
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "news", "macro", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
-    if (name === "news") renderNews();
     if (name === "macro") renderMacro();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
@@ -547,7 +458,7 @@
     const up = h.toUpperCase();
     if (COMPANIES[h]) return selectCompany(h);
     if (COMPANIES[up]) return selectCompany(up);
-    if (["allstocks", "news", "macro"].includes(h)) return showView(h);
+    if (["allstocks", "macro"].includes(h)) return showView(h);
     showView("landing");
   }
   window.addEventListener("hashchange", () => {
@@ -682,12 +593,6 @@
     if (!current) return;
     toggleWatch(current.company._key || current.company.ticker);
   });
-  // link "apri la Macro" nella riga di contesto macro della scheda
-  const coMacroEl = $("#coMacro");
-  if (coMacroEl) coMacroEl.addEventListener("click", e => {
-    if (e.target.closest("[data-view]")) showView("macro");
-  });
-
   // ============================================================
   // SVG chart helpers
   // ============================================================
@@ -878,44 +783,6 @@
     renderBoard();                      // le liste riflettono i nuovi giudizi
   }
 
-  // profilo di sensibilità macro di una società (settore + beta di settore)
-  function macroProfile(c) {
-    const sec = (c.sector || "").toLowerCase();
-    const beta = (c.wacc && c.wacc.sectorBeta) || 1;
-    const has = re => re.test(sec);
-    const tags = [];
-    const IT = (window.TQ_LANG || "it") === "it";
-    const T = (it, en) => IT ? it : en;
-    if (has(/defensive|healthcare|utilit/)) tags.push({ label: T("Difensiva", "Defensive"), tone: "green", k: "def" });
-    if (has(/cyclical|industrial|energy|material|auto|semiconduct/)) tags.push({ label: T("Ciclica", "Cyclical"), tone: "orange", k: "cyc" });
-    if (has(/financial|bank|utilit|real estate/)) tags.push({ label: T("Sensibile ai tassi", "Rate-sensitive"), tone: "blue", k: "rate" });
-    if (has(/technolog|software|communication|semiconduct/)) tags.push({ label: T("Growth / Tech", "Growth / Tech"), tone: "indigo", k: "grw" });
-    if (beta >= 1.25) tags.push({ label: T("Alto beta", "High beta"), tone: "red", k: "cyc" });
-    else if (beta <= 0.85) tags.push({ label: T("Basso beta", "Low beta"), tone: "teal", k: "def" });
-    // dedup per etichetta, max 3
-    const seen = new Set();
-    return tags.filter(t => !seen.has(t.label) && seen.add(t.label)).slice(0, 3);
-  }
-  // frase che collega il profilo della società al regime macro corrente
-  function macroLink(c) {
-    const M = window.TQ_MACRO;
-    if (!M || M.regime == null) return "";
-    const IT = (window.TQ_LANG || "it") === "it";
-    const T = (it, en) => IT ? it : en;
-    const ks = macroProfile(c).map(t => t.k);
-    const lean = ks.includes("cyc") || ks.includes("grw") ? 1 : (ks.includes("def") ? -1 : 0);   // 1=ciclica, -1=difensiva
-    const quad = M.regime.quad;   // 0 Goldilocks, 1 Surriscaldamento, 2 Stagflazione, 3 Raffreddamento
-    // quanto il regime "premia" i ciclici (+) o le difensive (−)
-    const favCyc = [1, 0, -1, 0][quad];
-    const regName = T(["Goldilocks", "Surriscaldamento", "Stagflazione", "Raffreddamento"][quad], ["Goldilocks", "Overheating", "Stagflation", "Cooling"][quad]);
-    let verdict;
-    if (lean === 0) verdict = T("profilo neutro rispetto al ciclo.", "neutral profile versus the cycle.");
-    else if (lean * favCyc > 0) verdict = lean > 0 ? T("il regime attuale tende a premiare i profili ciclici come questo.", "the current regime tends to reward cyclical profiles like this one.") : T("il regime attuale tende a favorire i profili difensivi come questo.", "the current regime tends to favor defensive profiles like this one.");
-    else if (lean * favCyc < 0) verdict = lean > 0 ? T("in questo regime i profili ciclici come questo tendono a soffrire.", "in this regime cyclical profiles like this one tend to struggle.") : T("in questo regime le difensive contano meno, il rischio è essere troppo prudenti.", "in this regime defensives matter less; the risk is being too cautious.");
-    else verdict = T("regime misto per questo profilo.", "mixed regime for this profile.");
-    return `${T("Contesto macro", "Macro context")}: <b>${regName}</b> — ${verdict} <button class="pill-link" data-view="macro" type="button">${T("apri la Macro →", "open Macro →")}</button>`;
-  }
-
   function renderHeader(D) {
     const c = D.company;
     const logo = $("#coLogo");
@@ -935,10 +802,6 @@
     }
     $("#coName").textContent = c.name;
     $("#coMeta").textContent = `${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}`;
-    const tagsEl = $("#coTags");
-    if (tagsEl) tagsEl.innerHTML = macroProfile(c).map(t => `<span class="co-tag tag-${t.tone}">${t.label}</span>`).join("");
-    const macroEl2 = $("#coMacro");
-    if (macroEl2) macroEl2.innerHTML = macroLink(c);
     const s = D.synth;
     $("#coKpis").innerHTML = `
       <div class="kpi"><div class="kpi-label">Prezzo</div><div class="kpi-value">${fmtPrice(c.price, c.currency)}</div><div class="kpi-sub">attuale</div></div>

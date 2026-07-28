@@ -33,11 +33,9 @@
     "Aggiungi una società al portafoglio…": "Add a company to the portfolio…",
     "Aggiungi una società al portafoglio": "Add a company to the portfolio",
     "Società disponibili": "Available companies",
-    "Filtro news": "News filter",
     "Ambito": "Scope",
     "Tutte": "All",
     "Nessuna azienda trovata.": "No company found.",
-    "Nessuna notizia per il filtro selezionato.": "No news for the selected filter.",
     "La tua watchlist è vuota.": "Your watchlist is empty.",
     "Tocca la stella": "Tap the star",
     "su un'azienda per aggiungerla o rimuoverla dai preferiti.": "on a company to add or remove it from favorites.",
@@ -442,10 +440,6 @@
     "Soglia rating": "Rating threshold",
     "Soglia upside": "Upside threshold",
 
-    // -- news --
-    "Le news dei titoli su FMP richiedono il piano a pagamento.": "Per-stock news on FMP require the paid plan.",
-    "Apri l'originale su Bloomberg ↗": "Open the original on Bloomberg ↗",
-
     // -- vista Macro --
     "Fase del ciclo economico (USA)": "Economic cycle phase (US)",
     "Espansione": "Expansion",
@@ -464,8 +458,6 @@
     "Disoccupazione": "Unemployment",
     "Petrolio WTI": "WTI crude",
     "Cosa significa per il modello": "What it means for the model",
-    "Il contesto di oggi — dal Markets Daily": "Today's context — from Markets Daily",
-    "Leggi il recap completo →": "Read the full recap →",
     "Dati macro non ancora scaricati: esegui build/macro.py (o attendi l'aggiornamento automatico).":
       "Macro data not downloaded yet: run build/macro.py (or wait for the automatic update).",
     "curva positiva, occupazione stabile: ciclo in corso": "positive curve, stable employment: the cycle is running",
@@ -604,8 +596,6 @@
     [/^Peggiori (\d+) per (.+)$/, function (m, a, b) { return "Bottom " + a + " by " + tp(b); }],
     [/^(\d[\d.,]*) aziende$/, function (m, a) { return a + " companies"; }],
     [/^(\d[\d.,]*) azienda$/, function (m, a) { return a + " company"; }],
-    [/^(\d[\d.,]*) notizie$/, function (m, a) { return a + " stories"; }],
-    [/^(\d[\d.,]*) recap$/, function (m, a) { return a + (a === "1" ? " recap" : " recaps"); }],
     // note dinamiche della vista Macro (contengono numeri)
     [/^positiva = normale; invertita \(<0\) = segnale classico di picco(?: · minimo 18 mesi: (.+))?$/,
       function (m, a) { return "positive = normal; inverted (<0) = classic peak signal" + (a ? " · 18-month low: " + a : ""); }],

@@ -148,24 +148,6 @@ def update_risk_free():
         pass
 
 
-def fetch_news(ticker, limit=8):
-    """Ultime news del titolo (endpoint a pagamento: sul piano gratuito
-    risponde 402 e viene ignorato senza errori)."""
-    raw = fmp("news/stock", symbols=ticker, limit=limit)
-    if not isinstance(raw, list):
-        return []
-    out = []
-    for n in raw[:limit]:
-        out.append({
-            "title": (n.get("title") or "")[:220],
-            "date": (n.get("publishedDate") or n.get("date") or "")[:16],
-            "site": n.get("site") or n.get("publisher") or "",
-            "url": n.get("url") or "",
-            "text": (n.get("text") or "")[:280],
-        })
-    return out
-
-
 def assign_peers(companies):
     """Associa a ogni società alcuni peer dello stesso settore, con i loro
     multipli e CAGR, per la regressione della peer analysis."""
@@ -278,14 +260,6 @@ def main():
     if args.limit:
         tickers = tickers[:args.limit]
 
-    # news già salvate (si accumulano come le società)
-    news = {}
-    if not args.fresh and os.path.exists(OUT):
-        try:
-            news = json.load(open(OUT, encoding="utf-8")).get("news", {}) or {}
-        except Exception:
-            news = {}
-
     print(f"Elaboro {len(tickers)} titoli…\n")
     ok, prem, ko = 0, 0, 0
     for i, t in enumerate(tickers, 1):
@@ -305,11 +279,8 @@ def main():
             if company and company["fin"]["revenues"][2]:
                 companies[t] = company             # chiave = ticker completo (univoco)
                 locked.pop(t, None)                # caricato: se era bloccato, sbloccalo
-                items = fetch_news(t) if args.source == "fmp" else []
-                if items:
-                    news[t] = items
                 ok += 1
-                print(f"✓  rating input pronto" + (f" · {len(items)} news" if items else ""))
+                print("✓  rating input pronto")
             else:
                 # NB: se era già stato scaricato in passato, il dato vecchio resta
                 ko += 1
@@ -329,7 +300,6 @@ def main():
         "source": "Yahoo Finance" if args.source == "yahoo" else "Financial Modeling Prep",
         "count": len(companies),
         "companies": companies,
-        "news": news,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:

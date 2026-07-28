@@ -74,7 +74,7 @@ diversi** per sommare via via nuove società senza perdere quelle già salvate.
 ### Dati macro (vista "Macro")
 `macro.py` scarica le serie FRED via CSV pubblico (`fredgraph.csv`, nessuna chiave
 richiesta) e classifica la fase del ciclo con regole trasparenti; gira ogni giorno
-da `refresh_daily.sh`. Le news usano `news_email.py` (vedi HANDOFF §7).
+da `refresh_daily.sh`.
 
 ### Piano a pagamento (Starter/Premium)
 Sblocca le **società europee**, l'universo completo e limiti molto più alti:
@@ -154,12 +154,6 @@ Il motore di calcolo (js/engine.js) segue le formule delle slide:
   media tra EV/Ebitda LTM 5y della società e multiplo medio dei peer.
 - **Multipli storici**: medie separate a 5 e 3 anni; target NTM su metriche
   anno+3 e LTM su anno+2; media dei due target.
-
-### News (piano a pagamento)
-Ad ogni run lo script prova a scaricare le ultime news per ogni titolo
-(endpoint `news/stock`). Sul piano gratuito risponde 402 e viene ignorato;
-con il piano a pagamento le news finiscono in `data/companies.json` (chiave
-`news`) e appaiono nella sezione News del sito.
 
 ### Dati non calcolabili esattamente da FMP (approssimazioni dichiarate)
 | Input del metodo | Fonte prevista dalle slide | Approssimazione usata |

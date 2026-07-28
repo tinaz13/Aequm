@@ -39,10 +39,6 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-6M21 19H3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span class="nav-label">All companies</span>
     </button>
-    <button data-view="news" title="News">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h13a1 1 0 0 1 1 1v12a2 2 0 0 0 2 2M4 5v13a2 2 0 0 0 2 2h14M4 5a0 0 0 0 0 0 0M8 9h6M8 13h6M8 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="nav-label">News</span>
-    </button>
     <button data-view="macro" title="Macro">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Macro</span>
@@ -244,15 +240,6 @@
   <div class="board-grid" id="allGrid"></div>
 </section>
 
-<!-- NEWS -->
-<section id="news" class="view allstocks hidden">
-  <div class="allstocks-head">
-    <h2 class="allstocks-title">News</h2>
-    <span class="allstocks-count" id="newsCount"></span>
-  </div>
-  <div id="newsList"></div>
-</section>
-
 <!-- MACRO -->
 <section id="macro" class="view allstocks hidden">
   <div class="allstocks-head">
@@ -273,14 +260,12 @@
       <div>
         <h2 class="co-name" id="coName">—</h2>
         <div class="co-meta" id="coMeta">—</div>
-        <div class="co-tags" id="coTags"></div>
       </div>
       <div class="co-actions">
         <button class="watch-btn" id="coWatch" aria-label="Add to watchlist">☆</button>
       </div>
     </div>
     <div class="co-kpis" id="coKpis"></div>
-    <div class="co-macro" id="coMacro"></div>
   </header>
 
   <div class="section-nav-wrap">
