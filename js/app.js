@@ -428,13 +428,242 @@
       <p class="macro-credit">Struttura ispirata al framework di <i>Global Macro Trading</i> (G. Gliner, Bloomberg Financial).</p>`;
   }
 
+  // ============================================================
+  // Vista TRACK RECORD — quanto ci prende il modello, a posteriori
+  // ------------------------------------------------------------
+  // Lo storico lo produce build/track.js, una istantanea al giorno.
+  // Le statistiche stanno in js/track.js (verificate da
+  // build/test_track.js). Qui c'è solo la presentazione.
+  // ============================================================
+  let trackHorizon = "3m";
+
+  const fmtDay = d => d
+    ? new Date(d + "T00:00:00").toLocaleDateString(LOC(), { day: "numeric", month: "short", year: "numeric" })
+    : "—";
+
+  // curva di equity: si assottiglia a ~44 punti e si etichettano solo 6 date,
+  // altrimenti con un anno di istantanee l'asse x diventa illeggibile
+  function curveChart(pts) {
+    if (!pts || pts.length < 3) return "";
+    const step = Math.max(1, Math.ceil(pts.length / 44));
+    const s = pts.filter((_, i) => i % step === 0 || i === pts.length - 1);
+    const every = Math.max(1, Math.round(s.length / 6));
+    const labels = s.map((p, i) => (i % every === 0 || i === s.length - 1) ? fmtDay(p.d).replace(/ \d{4}$/, "") : "");
+    return lineChart(labels, [
+      { name: "Model — rating 8 and above", data: s.map(p => p.model - 1), color: "#0a84ff" },
+      { name: "Universe — equal weight", data: s.map(p => p.bench - 1), color: "#8e8e93" },
+    ], { pct: true, aria: "Cumulative return of the model portfolio versus the equal-weight universe" });
+  }
+
+  function renderTrack() {
+    const box = $("#trackBody");
+    if (!box) return;
+    const T = window.Track;
+    const A = T && window.TQ_TRACK ? T.analyse(window.TQ_TRACK) : null;
+    const spanEl = $("#trackSpan");
+
+    if (!A || !A.snapshots) {
+      if (spanEl) spanEl.textContent = "";
+      box.innerHTML = `<div class="empty-note">No history recorded yet.<br>Run <code>node build/track.js</code> — it stores one snapshot per day and the measurements below start from there.</div>`;
+      return;
+    }
+    if (spanEl) spanEl.textContent = `${A.snapshots} snapshot${A.snapshots === 1 ? "" : "s"} · ${A.spanDays} day${A.spanDays === 1 ? "" : "s"}`;
+
+    // ---- riga di stato: da quando si registra, quanto manca a ogni orizzonte ----
+    const unlockRow = A.horizons.map(h => {
+      if (h.available) return `<div class="tr-unlock on"><span class="tru-h">${h.label}</span><span class="tru-s">measured</span></div>`;
+      const left = h.unlocksOn ? T.days(A.last, h.unlocksOn) : null;
+      return `<div class="tr-unlock"><span class="tru-h">${h.label}</span><span class="tru-s">${
+        left != null && left > 0 ? `in ${left} day${left === 1 ? "" : "s"} · ${fmtDay(h.unlocksOn)}` : "not yet"
+      }</span></div>`;
+    }).join("");
+
+    const header = `
+      <div class="card tr-hero">
+        <div class="tr-hero-glow" aria-hidden="true"></div>
+        <h3>Does the model actually get it right?</h3>
+        <div class="card-sub">Every day the model's own verdict is recorded for all ${A.universe} companies — price, rating and target price. Comparing a snapshot with later ones measures, after the fact, how much the analysis was worth. Recording started on ${fmtDay(A.first)}; there is no backfill.</div>
+        <div class="tr-unlocks">${unlockRow}</div>
+      </div>`;
+
+    if (!A.ready) {
+      const next = A.horizons.find(h => h.unlocksOn);
+      box.innerHTML = header + `
+        <div class="card">
+          <h3>Measurements are accumulating</h3>
+          <div class="card-sub">The first horizon closes on ${fmtDay(next && next.unlocksOn)}. Until a snapshot has a matching one far enough ahead, there is nothing honest to report.</div>
+          <p class="tr-note">A track record could be manufactured instantly by re-running today's model on past prices — and it would be worthless: today's financials and estimates were not knowable back then, so the result would be look-ahead bias, not skill. What follows is measured forward only.</p>
+        </div>` + methodologyCard();
+      return;
+    }
+
+    // ---- orizzonte selezionato ----
+    const avail = A.horizons.filter(h => h.available);
+    if (!avail.some(h => h.key === trackHorizon)) trackHorizon = avail[avail.length - 1].key;
+    const h = avail.find(x => x.key === trackHorizon);
+    const seg = `<div class="seg seg-mini" id="trackHoriz" role="group" aria-label="Horizon">${
+      A.horizons.map(x => `<button data-h="${x.key}" class="${x.key === trackHorizon ? "active" : ""}"${x.available ? "" : " disabled"}>${x.label}</button>`).join("")}</div>`;
+
+    // verdetto in una riga, basato sulla significatività, non sul valore grezzo
+    const ic = h.icRating;
+    let verdict, vcls;
+    if (!isFinite(ic.t)) { verdict = "Not enough independent windows to judge yet."; vcls = "muted"; }
+    else if (ic.mean > 0.02 && ic.t > 2) { verdict = "The rating ranks future winners better than chance, and the result survives the overlap correction."; vcls = "pos"; }
+    else if (ic.mean > 0.02) { verdict = "The rating ranks in the right direction, but with too few independent windows to call it skill yet."; vcls = "warn"; }
+    else if (ic.mean < -0.02 && ic.t < -2) { verdict = "The rating ranks future winners backwards: higher ratings have underperformed."; vcls = "neg"; }
+    else { verdict = "No measurable ranking ability at this horizon so far."; vcls = "muted"; }
+
+    const kpis = `
+      <div class="co-kpis tr-kpis">
+        <div class="kpi"><div class="kpi-label">Information coefficient</div><div class="kpi-value ${cls(ic.mean)}">${fmtN(ic.mean, 3)}</div><div class="kpi-sub">rank correlation rating ↔ excess return</div></div>
+        <div class="kpi"><div class="kpi-label">t-statistic</div><div class="kpi-value">${fmtN(ic.t, 2)}</div><div class="kpi-sub">on ${fmtN(ic.nEff, 0)} independent window${ic.nEff === 1 ? "" : "s"}</div></div>
+        <div class="kpi"><div class="kpi-label">Directional hit rate</div><div class="kpi-value">${fmtP(h.hit.p)}</div><div class="kpi-sub">95% CI ${fmtP(h.hit.lo)} – ${fmtP(h.hit.hi)}</div></div>
+        <div class="kpi"><div class="kpi-label">Top − bottom quintile</div><div class="kpi-value ${cls(h.spread.mean)}">${signP(h.spread.mean)}</div><div class="kpi-sub">by upside, excess return</div></div>
+        <div class="kpi"><div class="kpi-label">Observations</div><div class="kpi-value">${fmtN(h.n, 0)}</div><div class="kpi-sub">over ${fmtN(h.nDates, 0)} overlapping dates</div></div>
+      </div>`;
+
+    // ---- extra-rendimento per fascia di rating ----
+    const bTbl = tbl(["Rating band", "Observations", "Avg. excess return", "Share positive"],
+      h.buckets.map(b => ({
+        cells: [
+          b.label,
+          b.n ? fmtN(b.n, 0) : "—",
+          b.n ? `<span class="${cls(b.excess)}">${signP(b.excess)}</span>` : "—",
+          b.n ? fmtP(b.hit) : "—",
+        ],
+      })));
+
+    const calib = h.calib;
+    const calibCard = `
+      <div class="card">
+        <h3>Target price calibration</h3>
+        <div class="card-sub">How far the realised price ended from the target the model had published ${h.label.toLowerCase()} earlier</div>
+        <div class="tp-cards">
+          <div class="tp-card"><div class="t">Median absolute error</div><div class="p">${fmtP(calib.medErr)}</div><div class="d muted">on ${fmtN(calib.n, 0)} targets</div></div>
+          <div class="tp-card"><div class="t">Targets actually reached</div><div class="p">${fmtP(calib.reached)}</div><div class="d muted">price crossed the target</div></div>
+          <div class="tp-card"><div class="t">Systematic bias</div><div class="p ${cls(-calib.bias)}">${signP(calib.bias)}</div><div class="d muted">${calib.bias > 0 ? "targets set too high" : "targets set too low"}</div></div>
+        </div>
+      </div>`;
+
+    box.innerHTML = header + `
+      <div class="card">
+        <div class="tr-head"><h3>Signal quality</h3>${seg}</div>
+        <div class="card-sub">Measured at ${h.label.toLowerCase()}, against the equal-weight average of the same universe — so market direction is stripped out and only selection is judged.</div>
+        <p class="tr-verdict ${vcls}">${verdict}</p>
+        ${kpis}
+      </div>
+      <div class="grid-2">
+        <div class="card"><h3>Excess return by rating band</h3>
+          <div class="card-sub">If the model ranks well, this column falls from top to bottom</div>${bTbl}</div>
+        ${calibCard}
+      </div>
+      ${A.curve.length > 2 ? `<div class="card"><h3>Cumulative return</h3>
+        <div class="card-sub">Equal-weight portfolio of every company rated 8 or above, rebalanced at each snapshot, against the equal-weight universe</div>
+        ${curveChart(A.curve)}</div>` : ""}
+      ` + methodologyCard();
+  }
+
+  // nota metodologica: sta sotto la vista sia quando ci sono numeri sia quando
+  // non ce ne sono ancora, perché è la parte che rende leggibile il resto
+  function methodologyCard() {
+    return `<div class="card">
+      <h3>How this is measured</h3>
+      <ul class="tr-meth">
+        <li><b>Benchmark.</b> Every return is compared with the equal-weight average of the same universe on the same dates. A stock up 21% while the universe is up 20% counts as +1, not +21: this isolates selection from market direction.</li>
+        <li><b>Overlapping windows.</b> Each day is a possible starting point, so observations are not independent. Significance uses the number of independent windows (days of history ÷ horizon), not the number of observations — without this correction every t-statistic would look far stronger than it is.</li>
+        <li><b>Information coefficient.</b> Spearman rank correlation between the rating and the subsequent excess return, computed across companies on each date and then averaged. In equity research an IC of 0.03–0.05 is already considered a useful signal.</li>
+        <li><b>Hit rate.</b> Share of cases where the sign of the published upside matched the sign of the realised excess return, with a Wilson 95% interval — which stays honest when observations are few.</li>
+        <li><b>Ratings are the automatic ones.</b> Manual analyst overrides never enter the history, otherwise the record would not be reproducible.</li>
+        <li><b>Returns are in local currency</b>, excluding FX, and exclude dividends: they measure the price call, not total return.</li>
+        <li><b>No backfill.</b> History starts at the first snapshot. Recomputing past ratings from today's financials would be look-ahead bias, not a track record.</li>
+      </ul>
+    </div>`;
+  }
+
+  // ============================================================
+  // Vista METODO — che cosa calcola il modello, con quali dati e
+  // con quali approssimazioni. È la pagina che rende verificabile
+  // tutto il resto: i limiti sono dichiarati, non nascosti.
+  // ============================================================
+  function renderMethod() {
+    const box = $("#methodBody");
+    if (!box) return;
+    const upd = $("#methodUpd");
+    const gen = window.TQ_DATA && window.TQ_DATA.generatedAt ? new Date(window.TQ_DATA.generatedAt) : null;
+    if (upd) upd.textContent = gen ? "data updated " + gen.toLocaleDateString(LOC()) : "";
+
+    const src = tbl(["Input", "Source", "Refresh"], [
+      { cells: ["Financial statements, prices, shares outstanding", "Yahoo Finance (<code>build/yahoo.py</code>)", "every day, 08:30"] },
+      { cells: ["Risk-free rate (10Y Treasury)", "FRED — St. Louis Fed", "every day"] },
+      { cells: ["Macro indicators and cycle phase", "FRED — St. Louis Fed (<code>build/macro.py</code>)", "every day"] },
+      { cells: ["Sector betas, ERP, country risk premium", "Damodaran, stored in <code>build/market_params.json</code>", "manual, when Damodaran publishes"] },
+      { cells: ["Company logos", "Wikidata (<code>build/wikilogos.py</code>)", "only for new companies"] },
+      { cells: ["Model track record", "the model itself (<code>build/track.js</code>)", "one snapshot per day"] },
+    ]);
+
+    const approx = tbl(["Model input", "What the method calls for", "What is actually used"], [
+      { cells: ["Historical NTM multiples", "Forward multiple averages (Tikr)", "EV(t) over realised metric (t+1)"] },
+      { cells: ["Sector beta, D/E, tax rate", "Damodaran, Betas by Industry", "company beta and its own D/E"] },
+      { cells: ["Equity and country risk premium", "Damodaran, monthly", "constants: ERP 4.6%, CRP by country"] },
+      { cells: ["Sector EV/Ebitda for the exit multiple", "Damodaran", "peer average within the dataset"] },
+      { cells: ["Discretionary qualitative drivers", "Analyst judgement", "heuristics on the data, or a neutral score"] },
+      { cells: ["Main division weight, seasonality", "Segment reporting", "neutral value (4–5)"] },
+      { cells: ["Committed lines, announced M&A and dividends", "Company press releases", "30% of cash; year-1 expected dividends"] },
+    ]);
+
+    box.innerHTML = `
+      <div class="card">
+        <h3>What this model is</h3>
+        <div class="card-sub">And, just as importantly, what it is not</div>
+        <p class="me-p">Aequm reproduces, step by step, a standard fundamental analysis and equity valuation process: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, liquidity and market quality adjust that rating in notches, and three independent valuation methods — historical multiples, peer regression and DCF — produce three target prices whose average drives the final verdict on a 0–10 scale.</p>
+        <p class="me-p">It is a <b>rules-based model, not a recommendation</b>. Every number below comes from a published formula applied to public data. Where the method calls for an input that is not machine-readable, an approximation is used — and every one of them is listed on this page rather than buried in the code.</p>
+      </div>
+
+      <div class="card">
+        <h3>Data and refresh cadence</h3>
+        <div class="card-sub">The site recomputes itself from source data every morning; nothing on it is entered by hand</div>
+        ${src}
+        <p class="me-note">Yahoo Finance is not an official API. When a company fails to download, the pipeline <b>keeps the previous values</b> instead of deleting them: in the worst case a company is stale, never blank or invented.</p>
+      </div>
+
+      <div class="card">
+        <h3>Declared approximations</h3>
+        <div class="card-sub">Where the model departs from the textbook method, and why</div>
+        ${approx}
+      </div>
+
+      <div class="card">
+        <h3>Known limitations</h3>
+        <ul class="tr-meth">
+          <li><b>Estimates are mechanical.</b> The three forecast years are extrapolated from the model's own assumptions, not from analyst consensus. For companies at a turning point they will be wrong.</li>
+          <li><b>Financials are as currently reported.</b> Restatements and reclassifications are not point-in-time, so historical multiples can differ from what was observable at the time.</li>
+          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them.</li>
+          <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks.</li>
+          <li><b>Currency.</b> Statements are converted where needed, but returns and target prices are expressed in the listing currency, with no FX hedging assumption.</li>
+          <li><b>No dividends in the returns.</b> The track record measures price calls, not total return.</li>
+          <li><b>Coverage is ${Object.keys(COMPANIES).length} companies</b>, mostly US large caps plus European blue chips: results do not generalise to small caps or emerging markets.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>How performance is judged</h3>
+        <div class="card-sub">The model grades itself in public, on the Track record page</div>
+        <p class="me-p">The rating and target price of every company are recorded daily and compared with what actually happened, against the equal-weight average of the same universe. The measurement corrects for overlapping windows, reports confidence intervals rather than point estimates alone, and contains no backfilled history.</p>
+        <button class="me-link" type="button" data-goto="track">Open the track record →</button>
+      </div>
+
+      <p class="macro-credit">Method based on the fundamental analysis and equity valuation process taught in equity research · Not investment advice.</p>`;
+  }
+
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "macro", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "track", "method", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
+    if (name === "track") renderTrack();
+    if (name === "method") renderMethod();
     if (name === "macro") renderMacro();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
@@ -442,6 +671,20 @@
   $("#sideNav").addEventListener("click", e => {
     const b = e.target.closest("button[data-view]");
     if (b) showView(b.dataset.view);
+  });
+  // selettore dell'orizzonte nella vista Track record
+  const trackBodyEl = $("#trackBody");
+  if (trackBodyEl) trackBodyEl.addEventListener("click", e => {
+    const b = e.target.closest("#trackHoriz button[data-h]");
+    if (!b || b.disabled) return;
+    trackHorizon = b.dataset.h;
+    renderTrack();
+  });
+  // rimando dalla pagina Metodo al Track record
+  const methodBodyEl = $("#methodBody");
+  if (methodBodyEl) methodBodyEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-goto]");
+    if (b) showView(b.dataset.goto);
   });
   $("#brandHome").addEventListener("click", () => showView("landing"));
 
@@ -458,7 +701,7 @@
     const up = h.toUpperCase();
     if (COMPANIES[h]) return selectCompany(h);
     if (COMPANIES[up]) return selectCompany(up);
-    if (["allstocks", "macro"].includes(h)) return showView(h);
+    if (["allstocks", "track", "method", "macro"].includes(h)) return showView(h);
     showView("landing");
   }
   window.addEventListener("hashchange", () => {
@@ -876,6 +1119,120 @@
   // ============================================================
   // 11. SINTESI
   // ============================================================
+  // ============================================================
+  // Tesi d'investimento generata dai punteggi del modello
+  // ------------------------------------------------------------
+  // Non è testo libero: ogni frase cita il driver e il numero da cui
+  // nasce, così la tesi resta verificabile riga per riga nelle sezioni
+  // successive. Se un punteggio cambia, cambia la frase.
+  // ============================================================
+  const FIN_EN = [
+    { name: "revenue scale", fmt: v => fmtM(v) + " mln" },
+    { name: "Ebitda margin", fmt: v => fmtP(v) },
+    { name: "return on capital employed", fmt: v => fmtP(v) },
+    { name: "interest coverage", fmt: v => fmtX(v) },
+    { name: "leverage", fmt: v => fmtX(v) + " net debt/Ebitda" },
+    { name: "cash generation on debt", fmt: v => fmtP(v) },
+    { name: "debt on capital employed", fmt: v => fmtP(v) },
+  ];
+  const BUS_EN = {
+    paese: "country exposure", crescita: "sector growth", volatilita: "earnings stability",
+    stagionalita: "seasonality", concentrazione: "competitive position",
+    barriere: "barriers to entry", tecnologia: "technology risk",
+    management: "management quality", azionariato: "ownership and access to capital",
+    diversificazione: "business diversification",
+  };
+
+  function thesisCard(D) {
+    const c = D.company, s = D.synth, cur = c.currency;
+    const triggers = [];
+
+    // --- profilo finanziario: 7 metriche con score 0-6 ---
+    // si tengono le 3 migliori e le 3 peggiori, così le 10 voci del profilo
+    // di business trovano comunque posto e la tesi non diventa un elenco
+    // di soli indici di bilancio
+    const finTxt = (m, i) => {
+      const en = FIN_EN[i];
+      // le tre metriche sul debito (leverage, FCF/PFN, PFN/CIN) perdono senso
+      // in posizione di cassa netta: il valore grezzo sarebbe un multiplo
+      // negativo senza significato economico
+      const val = (D.fp.netCash && i >= 4) ? " (net cash position)"
+                : isFinite(m.value) ? ` (${en.fmt(m.value)})` : "";
+      return { score: m.score, txt: `<b>${en.name}</b> scores ${m.score}/6${val}` };
+    };
+    const fin = D.fp.metrics.map((m, i) => (FIN_EN[i] ? finTxt(m, i) : null)).filter(Boolean);
+    const pros = fin.filter(x => x.score >= 5).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.txt);
+    const cons = fin.filter(x => x.score <= 2).sort((a, b) => a.score - b.score).slice(0, 3).map(x => x.txt);
+
+    // --- profilo di business: punteggi rapportati al massimo del driver ---
+    const bus = D.bp.scores.filter(b => BUS_EN[b.key])
+      .map(b => ({ ...b, ratio: b.score / b.max, txt: `<b>${BUS_EN[b.key]}</b> rated ${b.score}/${b.max}` }));
+    pros.push(...bus.filter(b => b.ratio >= 0.78).sort((a, b) => b.ratio - a.ratio).slice(0, 2).map(b => b.txt));
+    cons.push(...bus.filter(b => b.ratio <= 0.32).sort((a, b) => a.ratio - b.ratio).slice(0, 2).map(b => b.txt));
+
+    // --- liquidità: rapporto fonti/impieghi sui prossimi 12-18 mesi ---
+    const li = D.liq.index;
+    if (D.liq.avoid) cons.push(`<b>liquidity is critical</b>: sources cover only ${fmtX(li)} of the commitments due in the next 12–18 months`);
+    else if (D.liq.notch > 0) pros.push(`<b>liquidity is comfortable</b>: sources cover ${fmtX(li)} of the next 12–18 months of commitments`);
+    else if (D.liq.notch < 0) cons.push(`<b>liquidity is tight</b>: sources cover ${fmtX(li)} of the next 12–18 months of commitments`);
+
+    // --- valutazione: quali metodi reggono e che cosa dicono ---
+    const used = s.targets.filter(t => t.relevant && isFinite(t.tp));
+    const dropped = s.targets.filter(t => !t.relevant);
+    const METH = { mult: "historical multiples", peer: "the peer regression", dcf: "the DCF" };
+    if (isFinite(s.avgUp)) {
+      const where = used.map(t => METH[t.key]).join(", ");
+      if (s.avgUp >= 0.20) pros.push(`<b>valuation</b>: ${where} point to ${fmtPrice(s.avgTarget, cur)}, ${signP(s.avgUp)} above the current price`);
+      else if (s.avgUp < 0) cons.push(`<b>valuation</b>: ${where} point to ${fmtPrice(s.avgTarget, cur)}, ${signP(s.avgUp)} versus the current price — the shares already trade above what the model can justify`);
+    }
+    // il motivo dell'esclusione arriva dal motore in italiano: va tradotto
+    // esplicitamente, perché l'i18n lavora sul testo INTERO di un nodo e qui
+    // la frase è incastonata dentro una più lunga
+    const tr = txt => (window.TQ_tp ? window.TQ_tp(txt) : txt);
+    dropped.forEach(t => cons.push(`<b>${METH[t.key]}</b> ${t.mode === "manual" ? "was excluded manually" : "is not usable here"}${t.reason ? " — " + tr(t.reason) : ""}`));
+
+    // --- che cosa farebbe cambiare il giudizio: soglie vere del modello ---
+    // notch quantitativo: -10% / 0 / +20% / +35% sull'upside medio
+    const P = c.price;
+    if (isFinite(s.avgTarget)) {
+      if (s.avgUp < 0.20) triggers.push(`the average target reaching ${fmtPrice(P * 1.20, cur)} (+20% upside) would add a notch to the score`);
+      if (s.avgUp > -0.10 && s.avgUp < 0) triggers.push(`an upside falling below −10% would cost a further notch`);
+      if (s.avgUp >= 0.20 && s.avgUp <= 0.35) triggers.push(`an upside above +35% would add a second notch`);
+    }
+    if (D.liq.notch <= 0) triggers.push(`sources of cash rising to 1.40x uses over the next 12–18 months (now ${fmtX(li)}) would upgrade the liquidity block`);
+    const worstFin = D.fp.metrics.map((m, i) => ({ m, i })).filter(x => FIN_EN[x.i]).sort((a, b) => a.m.score - b.m.score)[0];
+    if (worstFin && worstFin.m.score <= 3) triggers.push(`improving <b>${FIN_EN[worstFin.i].name}</b> (currently ${worstFin.m.score}/6, the weakest of the seven financial metrics) would lift the rating matrix column`);
+    if (D.dcf && isFinite(D.dcf.fair) && D.dcf.fair < P) triggers.push(`the DCF only justifies ${fmtPrice(D.dcf.fair, cur)} at a ${fmtP(D.wacc.wacc)} WACC — a lower cost of capital or faster terminal growth is what the current price implies`);
+
+    if (!pros.length && !cons.length) return "";
+
+    const list = (arr, cls2) => arr.length
+      ? `<ul class="th-ul ${cls2}">${arr.slice(0, 5).map(x => `<li>${x}</li>`).join("")}</ul>`
+      : `<p class="th-none">Nothing material at this threshold.</p>`;
+
+    // frase di apertura: dove nasce il rating, prima dei dettagli
+    const drivers = [];
+    if (s.liqNotch) drivers.push(`${s.liqNotch > 0 ? "+" : ""}${s.liqNotch} from liquidity`);
+    if (s.qualNotch) drivers.push(`${s.qualNotch > 0 ? "+" : ""}${fmtN(s.qualNotch, 2)} from market quality`);
+    if (s.quantNotch) drivers.push(`${s.quantNotch > 0 ? "+" : ""}${s.quantNotch} from valuation`);
+    const lead = `The rating matrix places ${c.name} at <b>${s.matrixCell}</b> (${fmtN(s.matrixScore, 2)}), crossing a business profile of ${fmtN(D.bp.media, 2)} with a financial profile of ${fmtN(D.fp.media, 2)}.` +
+      (drivers.length ? ` Notch adjustments — ${drivers.join(", ")} — take the final score to <b>${fmtN(s.finalScore, 2)}/10</b>.`
+                      : ` No notch adjustment applies, so the final score stays at <b>${fmtN(s.finalScore, 2)}/10</b>.`);
+
+    return `
+      <div class="card th-card">
+        <h3>Investment thesis</h3>
+        <div class="card-sub">Written from the model's own scores — every claim below is checked in the sections that follow</div>
+        <p class="th-lead">${lead}</p>
+        <div class="th-grid">
+          <div><span class="pb-lab pb-lab-pos">What supports it</span>${list(pros, "th-pos")}</div>
+          <div><span class="pb-lab pb-lab-neg">What argues against it</span>${list(cons, "th-neg")}</div>
+        </div>
+        ${triggers.length ? `<div class="th-trig"><span class="pb-lab">What would change the verdict</span>
+          <ul class="th-ul">${triggers.slice(0, 4).map(t => `<li>${t}</li>`).join("")}</ul></div>` : ""}
+      </div>`;
+  }
+
   function secSintesi(D) {
     const c = D.company, s = D.synth, cur = c.currency;
     // test di rilevanza: automatico (regole delle slide) + forzatura manuale
@@ -918,6 +1275,7 @@
           </div>
         </div>
       </div>
+      ${thesisCard(D)}
       <div class="card">
         <h3>Valutazione di mercato — prospetto di sintesi</h3>
         <div class="card-sub">Media dei tre metodi di valutazione (dati in milioni di ${cur})</div>
@@ -1341,6 +1699,44 @@
   // ============================================================
   // 10. DCF
   // ============================================================
+  // Scenari: a differenza delle griglie di sensitività (un parametro alla
+  // volta), qui WACC, crescita perpetua e multiplo di uscita si muovono
+  // insieme e in modo coerente. Serve a leggere il DCF come un INTERVALLO:
+  // un fair value puntuale a tre decimali dà una precisione che il metodo
+  // non ha.
+  function scenarioCard(D, cur) {
+    if (!Engine.dcfScenarios) return "";
+    const sc = Engine.dcfScenarios(D);
+    if (!sc.length || !sc.every(s => isFinite(s.fair))) return "";
+    const P = D.company.price;
+    const lo = Math.min(...sc.map(s => s.fair)), hi = Math.max(...sc.map(s => s.fair));
+    // posizione del prezzo corrente dentro l'intervallo bear-bull (0-100%)
+    const pos = Math.max(0, Math.min(100, ((P - lo) / ((hi - lo) || 1)) * 100));
+    const inRange = P >= lo && P <= hi;
+    const TONE = { bear: "sc-bear", base: "sc-base", bull: "sc-bull" };
+    const cards = sc.map(s => `
+      <div class="tp-card ${TONE[s.key]}">
+        <div class="t">${s.label}</div>
+        <div class="p">${fmtPrice(s.fair, cur)}</div>
+        <div class="d ${cls(s.upside)}">${signP(s.upside)}</div>
+        <div class="sc-assum">WACC ${fmtP(s.wacc)} · g ${fmtP(s.g, 2)} · exit ${fmtX(s.exitM, 1)}</div>
+      </div>`).join("");
+    return `
+      <div class="card">
+        <h3>Scenarios — bear / base / bull</h3>
+        <div class="card-sub">The three parameters that matter move together and coherently (WACC ±150bp, perpetual growth ∓50bp, exit multiple ∓2x): a DCF is a range, not a single number</div>
+        <div class="tp-cards">${cards}</div>
+        <div class="sc-range">
+          <div class="sc-bar"><span class="sc-mark" style="left:${pos}%"></span></div>
+          <div class="sc-ends">
+            <span>${fmtPrice(lo, cur)} <i>bear</i></span>
+            <span class="sc-now">current price ${fmtPrice(P, cur)}${inRange ? "" : " — outside the range"}</span>
+            <span><i>bull</i> ${fmtPrice(hi, cur)}</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function secDcf(D) {
     const d = D.dcf, c = D.company, cur = c.currency, W = D.wacc;
     const yl = d.years.map(String);
@@ -1419,6 +1815,7 @@
           <div class="tp-card" style="border-color:var(--border-strong)"><div class="t">Fair value medio</div><div class="p">${fmtPrice(d.fair, cur)}</div><div class="d ${cls(d.upside)}">${signP(d.upside)}</div></div>
         </div>
       </div>
+      ${scenarioCard(D, cur)}
       <div class="grid-2">
         <div class="card"><h3>Sensitivity — WACC × g (Gordon)</h3><div class="card-sub">Prezzo per azione al variare di WACC (righe) e crescita perpetua (colonne)</div>${heat(d.sensGordon, d.gRange, v => fmtP(v, 2), "WACC \\ g")}</div>
         <div class="card"><h3>Sensitivity — WACC × multiplo di uscita</h3><div class="card-sub">Prezzo per azione al variare di WACC (righe) e EV/Ebitda di uscita (colonne)</div>${heat(d.sensExit, d.mRange, v => fmtX(v, 0), "WACC \\ EV/Ebitda")}</div>

@@ -18,6 +18,12 @@ export PATH="/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/b
 echo "===================== $(date '+%Y-%m-%d %H:%M') ====================="
 python3 build.py --source yahoo --sleep 0.2
 
+# Track record: registra che cosa il modello dice OGGI (prezzo, rating, target)
+# per ogni società. È la base della vista "Track record": senza un'istantanea
+# al giorno non si può misurare a posteriori quanto l'analisi ci prende.
+# Va DOPO build.py, così fotografa i dati appena aggiornati.
+node track.js || true
+
 # Indicatori macro e fase del ciclo (FRED, nessuna chiave) → vista Macro.
 python3 macro.py || true
 

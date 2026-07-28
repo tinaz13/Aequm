@@ -671,5 +671,29 @@ const Engine = (() => {
     return { fairGordon, fairExit, fair, upside: fair / P - 1 };
   }
 
-  return { computeAll, numberToRating, dcfWhatIf };
+  // Scenari bear / base / bull sul DCF.
+  // Le griglie di sensitività mostrano il prezzo al variare di UN parametro
+  // per volta; qui invece i parametri si muovono INSIEME, come succede nella
+  // realtà: se il costo del capitale sale, di solito è perché le prospettive
+  // peggiorano, quindi crescita perpetua e multiplo di uscita scendono con lui.
+  // Ampiezze scelte per essere leggibili e dichiarate, non ottimizzate:
+  //   WACC ±150pb · g ∓50pb · multiplo di uscita ∓2x
+  const DCF_SCENARIOS = [
+    { key: "bear", label: "Bear", dWacc: 0.015, dG: -0.005, dExit: -2 },
+    { key: "base", label: "Base", dWacc: 0, dG: 0, dExit: 0 },
+    { key: "bull", label: "Bull", dWacc: -0.015, dG: 0.005, dExit: 2 },
+  ];
+  function dcfScenarios(D) {
+    const d = D.dcf, w = D.wacc.wacc;
+    return DCF_SCENARIOS.map(s => {
+      // la crescita perpetua deve restare sotto il WACC, altrimenti Gordon esplode
+      const wacc = Math.max(0.02, w + s.dWacc);
+      const g = Math.min(d.g + s.dG, wacc - 0.005);
+      const exitM = Math.max(2, d.exitM + s.dExit);
+      const r = dcfWhatIf(D, { wacc, g, exitM });
+      return { ...s, wacc, g, exitM, ...r };
+    });
+  }
+
+  return { computeAll, numberToRating, dcfWhatIf, dcfScenarios };
 })();

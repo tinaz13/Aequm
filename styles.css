@@ -765,6 +765,117 @@ h3 .info { margin-left: 8px; }
 .co-actions { display: flex; gap: 8px; margin-left: auto; align-items: flex-start; }
 
 
+/* ============ Vista Track record ============ */
+/* hero: stessa impostazione della macro-hero, glow bluastro invece che caldo */
+.tr-hero { position: relative; overflow: hidden; }
+.tr-hero-glow {
+  position: absolute; inset: -40% 40% 40% -10%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(10,132,255,0.16), transparent 70%);
+}
+.tr-hero > * { position: relative; }
+.tr-unlocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 4px; }
+.tr-unlock {
+  padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: rgba(0,0,0,0.28); display: flex; flex-direction: column; gap: 3px;
+}
+.tr-unlock.on { border-color: rgba(48,209,88,0.28); background: rgba(48,209,88,0.07); }
+.tru-h { font-size: 13px; font-weight: 700; }
+.tru-s { font-size: 11.5px; color: var(--text-3); }
+.tr-unlock.on .tru-s { color: var(--green); font-weight: 600; }
+
+.tr-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.seg-mini button[disabled] { opacity: 0.32; cursor: not-allowed; }
+.seg-mini button[disabled]:hover { color: var(--text-2); }
+
+.tr-verdict {
+  margin: 0 0 18px; font-size: 15px; font-weight: 600; line-height: 1.5;
+  padding: 13px 16px; border-radius: 12px; border-left: 3px solid var(--text-3);
+  background: rgba(255,255,255,0.03); color: var(--text);
+}
+.tr-verdict.pos { border-left-color: var(--green); background: rgba(48,209,88,0.07); }
+.tr-verdict.neg { border-left-color: var(--red); background: rgba(255,69,58,0.07); }
+.tr-verdict.warn { border-left-color: var(--orange); background: rgba(255,159,10,0.07); }
+.tr-verdict.muted { border-left-color: var(--border-strong); }
+
+.tr-kpis { margin-top: 2px; }
+.tr-kpis .kpi { flex: 1 1 168px; }
+
+.tr-note {
+  margin: 4px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--text-2);
+  padding: 14px 16px; background: rgba(255,255,255,0.03); border-radius: 12px;
+}
+.tr-meth { margin: 0; padding-left: 20px; }
+.tr-meth li { margin-bottom: 11px; font-size: 14px; line-height: 1.6; color: var(--text-2); }
+.tr-meth li:last-child { margin-bottom: 0; }
+.tr-meth b { color: var(--text); }
+
+/* ============ Tesi d'investimento (scheda società) ============ */
+.th-card { position: relative; overflow: hidden; }
+.th-card::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--blue), var(--indigo));
+}
+.th-lead { font-size: 15px; line-height: 1.65; color: var(--text-2); margin: 0 0 20px; }
+.th-lead b { color: var(--text); }
+.th-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.th-ul { margin: 0; padding-left: 18px; }
+.th-ul li { margin-bottom: 9px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.th-ul li:last-child { margin-bottom: 0; }
+.th-ul b { color: var(--text); font-weight: 600; }
+.th-pos li::marker { color: var(--green); }
+.th-neg li::marker { color: var(--red); }
+.th-none { font-size: 13.5px; color: var(--text-3); font-style: italic; margin: 0; }
+.th-trig { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.th-trig .th-ul li::marker { color: var(--blue); }
+@media (max-width: 720px) { .th-grid { grid-template-columns: 1fr; } }
+
+/* ============ Scenari DCF (bear / base / bull) ============ */
+.sc-assum {
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--border);
+  font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.sc-bear { border-color: rgba(255,69,58,0.28); }
+.sc-base { border-color: var(--border-strong); }
+.sc-bull { border-color: rgba(48,209,88,0.28); }
+.sc-range { margin-top: 22px; }
+.sc-bar {
+  position: relative; height: 6px; border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255,69,58,0.55), rgba(255,159,10,0.5), rgba(48,209,88,0.55));
+}
+.sc-mark {
+  position: absolute; top: 50%; width: 3px; height: 18px; margin-left: -1.5px;
+  background: var(--text); border-radius: 2px; transform: translateY(-50%);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.sc-ends {
+  display: flex; justify-content: space-between; gap: 12px; margin-top: 12px;
+  font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.sc-ends i { font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
+.sc-now { color: var(--text-2); font-weight: 600; }
+
+/* ============ Vista Metodo ============ */
+.me-p { font-size: 14.5px; line-height: 1.68; color: var(--text-2); margin: 0 0 13px; }
+.me-p:last-of-type { margin-bottom: 0; }
+.me-p b { color: var(--text); }
+.me-note {
+  margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-2);
+  padding: 13px 15px; background: rgba(255,159,10,0.07);
+  border-left: 3px solid var(--orange); border-radius: 0 12px 12px 0;
+}
+.me-note b { color: var(--text); }
+#methodBody code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em;
+  background: rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 5px; color: var(--text-2);
+}
+.me-link {
+  margin-top: 18px; background: rgba(10,132,255,0.12); border: 1px solid rgba(10,132,255,0.3);
+  color: var(--blue); font-size: 13.5px; font-weight: 700; padding: 9px 16px;
+  border-radius: 10px; cursor: pointer; transition: background .2s, border-color .2s;
+}
+.me-link:hover { background: rgba(10,132,255,0.2); border-color: rgba(10,132,255,0.5); }
+
+
 /* recap "La lettura di oggi" */
 .playbook { border-width: 1px; position: relative; overflow: hidden; }
 .playbook::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; }

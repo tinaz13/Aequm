@@ -6,6 +6,9 @@
    2) data/companies.json   → via fetch (quando il sito è servito da un
       server locale o da GitHub Pages)
    Se nessuna è disponibile, restano i 6 titoli dimostrativi di js/data.js.
+
+   Stesso schema per lo storico del track record (build/track.js):
+   js/track-data.js → window.TQ_TRACK, oppure data/track.json via fetch.
    ============================================================ */
 (async () => {
   const setNote = txt => {
@@ -35,5 +38,15 @@
       if (res.ok) loaded = apply(await res.json());
     } catch (e) { /* file:// blocca fetch: si usano i dati incorporati o demo */ }
   }
+
+  // storico del track record: se non è incorporato si prova il JSON.
+  // Assente = la vista mostra lo stato "in accumulo", non un errore.
+  if (!window.TQ_TRACK) {
+    try {
+      const res = await fetch("data/track.json", { cache: "no-store" });
+      if (res.ok) window.TQ_TRACK = await res.json();
+    } catch (e) { /* idem */ }
+  }
+
   if (window.TQ_init) window.TQ_init();
 })();

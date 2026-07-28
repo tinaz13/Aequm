@@ -76,6 +76,26 @@ diversi** per sommare via via nuove società senza perdere quelle già salvate.
 richiesta) e classifica la fase del ciclo con regole trasparenti; gira ogni giorno
 da `refresh_daily.sh`.
 
+### Track record (vista "Track record")
+`track.js` gira in **Node**, non in Python: carica `js/data.js` + `js/engine.js`
+— cioè lo stesso motore del sito — e registra in `data/track.json` che cosa il
+modello dice OGGI per ogni società (prezzo, rating, target price). Riusare il
+motore invece di riscriverlo garantisce che il rating storicizzato sia
+esattamente quello mostrato dal sito.
+
+    node build/track.js              # aggiunge l'istantanea di oggi
+    node build/track.js --dry-run    # calcola e stampa, non scrive
+    node build/test_track.js         # verifica le statistiche su dati sintetici
+
+Gira ogni giorno da `refresh_daily.sh`, **dopo** `build.py`. È idempotente:
+rilanciarlo nello stesso giorno sostituisce l'istantanea invece di duplicarla.
+
+⚠️ `data/track.json` e `js/track-data.js` **vanno committati**: sono lo storico.
+Cancellarli azzera il track record, e non è ricostruibile — rifare i rating del
+passato sui bilanci di oggi sarebbe look-ahead bias. Le statistiche
+(extra-rendimento sul benchmark equipesato, IC di Spearman con correzione per
+finestre sovrapposte, hit rate con intervallo di Wilson) stanno in `js/track.js`.
+
 ### Piano a pagamento (Starter/Premium)
 Sblocca le **società europee**, l'universo completo e limiti molto più alti:
 in quel caso decommenta l'uso di `EUROPE_TICKERS` togliendo `--us-only`.
