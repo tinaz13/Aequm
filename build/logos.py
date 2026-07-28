@@ -183,19 +183,34 @@ def _png_size(path):
 
 def _strip_background(px, w, h):
     """Rende trasparente lo sfondo connesso ai bordi. Ritorna True se ha agito."""
-    # colore di sfondo: il più frequente lungo il perimetro
+    # Colore di sfondo: il più frequente lungo il perimetro. Si contano anche i
+    # pixel SEMITRASPARENTI (alfa>40) e quelli già trasparenti: alcuni loghi
+    # hanno il fondo bianco con i bordi sfumati (Analog Devices) e limitarsi ai
+    # pixel pienamente opachi faceva scendere il conteggio sotto la soglia,
+    # lasciando il riquadro bianco al suo posto.
     bordo = {}
+    trasparenti_bordo = 0
     for x in range(w):
         for y in (0, h - 1):
             p = px[y * w + x]
-            if p[3] > 200:
+            if p[3] > 40:
                 bordo[p[:3]] = bordo.get(p[:3], 0) + 1
+            else:
+                trasparenti_bordo += 1
     for y in range(h):
         for x in (0, w - 1):
             p = px[y * w + x]
-            if p[3] > 200:
+            if p[3] > 40:
                 bordo[p[:3]] = bordo.get(p[:3], 0) + 1
+            else:
+                trasparenti_bordo += 1
     if not bordo:
+        return False
+    # Se il perimetro è già in gran parte TRASPARENTE il logo è un marchio
+    # ritagliato: non c'è nessuno sfondo da togliere. Senza questo controllo il
+    # riempimento partirebbe da un pixel qualsiasi del marchio che tocca il
+    # bordo e lo divorerebbe (errore che aveva svuotato una cinquantina di file).
+    if trasparenti_bordo >= (2 * (w + h)) * 0.5:
         return False
     # colore di sfondo = il più frequente, ma il confronto si fa per VICINANZA:
     # molti loghi hanno un bianco leggermente variabile (#fff, #eff, #f0f0f2…)
@@ -296,7 +311,17 @@ def prepare_for_dark(path):
     if not px or len(px) != w * h:
         return "illeggibile"
     px = list(px)
+    prima = [p for p in px if p[3] > 40]
+    intatti = list(px)
     tolto = _strip_background(px, w, h)
+    # Rete di sicurezza: se la rimozione dello sfondo ha cancellato (quasi)
+    # tutto, vuol dire che quel "fondo" era il marchio stesso — succede con
+    # immagini interamente bianche in cui la sagoma è ritagliata in trasparenza
+    # (Analog Devices). Meglio il logo originale che nessun logo.
+    dopo = sum(1 for p in px if p[3] > 40)
+    if prima and dopo < len(prima) * 0.02:
+        px = intatti
+        tolto = False
     op = _lighten_for_dark_bg(px)
     try:
         _write_png(path, w, h, px)
