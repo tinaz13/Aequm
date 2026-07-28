@@ -1,5 +1,5 @@
 /* ============================================================
-   TINAZ QUANT — Boot loader
+   Aequm — Boot loader
    Carica i dati reali generati da build/build.py. Due sorgenti:
    1) js/companies-data.js  → window.TQ_DATA  (funziona anche via file://,
       cioè aprendo index.html con doppio click)
@@ -20,9 +20,9 @@
     const when = raw && raw.generatedAt ? new Date(raw.generatedAt) : null;
     const n = Object.keys(companies).length;
     const loc = window.TQ_LOCALE || "it-IT";
-    setNote(window.TQ_LANG === "en"
-      ? `${n.toLocaleString(loc)} companies · real data${when ? " updated on " + when.toLocaleDateString(loc) : ""} (Financial Modeling Prep, values in millions).`
-      : `${n.toLocaleString(loc)} società · dati reali${when ? " aggiornati il " + when.toLocaleDateString(loc) : ""} (Financial Modeling Prep, valori in milioni).`);
+    // la fonte la dichiara il file dei dati (Yahoo Finance o Financial Modeling Prep)
+    const src = (raw && raw.source) || "Financial Modeling Prep";
+    setNote(`${n.toLocaleString(loc)} companies · real data${when ? " updated on " + when.toLocaleDateString(loc) : ""} (${src}, values in millions).`);
     return true;
   };
 

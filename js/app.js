@@ -1,5 +1,5 @@
 /* ============================================================
-   TINAZ QUANT — UI
+   Aequm — UI
    ============================================================ */
 
 (() => {
@@ -13,7 +13,9 @@
   const fmtM = v => !isFinite(v) ? NA() : fmtN(v, Math.abs(v) < 100 ? 1 : 0);
   const fmtP = (v, dec = 1) => !isFinite(v) ? NA() : (v * 100).toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec }) + "%";
   const fmtX = (v, dec = 1) => !isFinite(v) ? NA() : fmtN(v, dec) + "x";
-  const fmtPrice = (v, cur) => !isFinite(v) ? NA() : (cur === "EUR" ? "€ " : "$ ") + fmtN(v, 2);
+  // le società europee pubblicano i bilanci anche in sterline, franchi e corone
+  const CUR_SYM = { USD: "$", EUR: "€", GBP: "£", CHF: "CHF", SEK: "kr", NOK: "kr", DKK: "kr", JPY: "¥" };
+  const fmtPrice = (v, cur) => !isFinite(v) ? NA() : (CUR_SYM[cur] || cur || "$") + " " + fmtN(v, 2);
   const cls = v => !isFinite(v) ? "muted" : v >= 0 ? "pos" : "neg";
   const signP = v => !isFinite(v) ? NA() : (v >= 0 ? "+" : "") + fmtP(v);
 
@@ -39,23 +41,37 @@
     if (current) updateCoWatch();
   }
 
-  // ============================================================
-  // Portafoglio simulato — {ticker: peso%}, persistito in localStorage
-  // ============================================================
-  const PORT_KEY = "tq_portfolio";
-  let PORT;
-  try { PORT = JSON.parse(localStorage.getItem(PORT_KEY) || "{}") || {}; }
-  catch (e) { PORT = {}; }
-  const savePort = () => { try { localStorage.setItem(PORT_KEY, JSON.stringify(PORT)); } catch (e) {} };
-  function togglePort(t) {
-    if (PORT[t] != null) delete PORT[t];
-    else PORT[t] = 10;                              // peso di default, poi riequilibrabile
-    savePort();
-    if (current) updateCoPortfolio();
-    if (!$("#portfolio").classList.contains("hidden")) renderPortfolio();
-  }
-
   const getTickers = () => Object.keys(COMPANIES);
+
+  // ============================================================
+  // Logo societario: immagine reale se disponibile (assets/logos/),
+  // altrimenti il riquadro con l'iniziale. Lo sfondo della piastrella
+  // dipende dal tono del logo (js/logos-data.js): uno scuro sparirebbe
+  // sul nero, uno bianco sparirebbe sul bianco.
+  // ============================================================
+  const letterTile = (t, c, cls) =>
+    `<div class="${cls}" style="background:linear-gradient(135deg,${c.color1},${c.color2})">${t[0]}</div>`;
+  function logoTile(t, c, cls) {
+    const tone = (window.TQ_LOGOS || {})[t];
+    if (!tone) return letterTile(t, c, cls);
+    return `<div class="${cls} logo-tile tone-${tone}" data-logo-for="${t}">
+      <img src="assets/logos/${encodeURIComponent(t)}.png" alt="" loading="lazy" decoding="async">
+    </div>`;
+  }
+  // se l'immagine non si carica (file mancante, offline) si torna all'iniziale.
+  // L'evento "error" delle immagini non risale: si intercetta in fase di cattura.
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (!img || img.tagName !== "IMG") return;
+    const tile = img.closest("[data-logo-for]");
+    if (!tile) return;
+    const t = tile.dataset.logoFor, c = COMPANIES[t];
+    if (!c) return;
+    tile.classList.remove("logo-tile", "tone-dark", "tone-light", "tone-mid");
+    tile.removeAttribute("data-logo-for");
+    tile.style.background = `linear-gradient(135deg, ${c.color1}, ${c.color2})`;
+    tile.textContent = t[0];
+  }, true);
   const ratingColorHex = v => v >= 8 ? "#30d158" : v >= 6 ? "#0a84ff" : v >= 4 ? "#ff9f0a" : "#ff453a";
 
   // ============================================================
@@ -94,7 +110,7 @@
     const col = ratingColorHex(x.s.finalScore);
     const inWl = WATCH.has(x.t);
     return `<button class="board-card" data-t="${x.t}">
-      <div class="bc-logo" style="background:linear-gradient(135deg,${x.c.color1},${x.c.color2})">${x.t[0]}</div>
+      ${logoTile(x.t, x.c, "bc-logo")}
       <div class="bc-main"><div class="bc-name">${x.c.name}</div><div class="bc-tag">${x.c.exchange} · ${(x.c.sector || "").split(" — ")[0]}</div></div>
       <div class="bc-rating"><span class="bc-score" style="color:${col};border-color:${col}55;background:${col}22">${x.s.finalLabel}</span><span class="bc-jud">${x.s.giudizio}</span></div>
       <div class="bc-figs">
@@ -381,7 +397,7 @@
         <div><div class="pb-lab pb-lab-pos">${T("Spinge a favore", "Tailwinds")}</div>${pos.length ? `<ul class="pb-ul">${li(pos)}</ul>` : `<p class="pb-none">${T("nessun fattore rilevante", "no notable factor")}</p>`}</div>
         <div><div class="pb-lab pb-lab-neg">${T("Frena", "Headwinds")}</div>${neg.length ? `<ul class="pb-ul">${li(neg)}</ul>` : `<p class="pb-none">${T("nessun fattore rilevante", "no notable factor")}</p>`}</div>
       </div>
-      <div class="pb-model"><span class="pb-lab">${T("Per le tue analisi su TINAZ QUANT", "For your TINAZ QUANT analyses")}</span><p class="dg-p">${T(STANCE.mIt, STANCE.mEn)}</p></div>
+      <div class="pb-model"><span class="pb-lab">${T("Per le tue analisi su Aequm", "For your Aequm analyses")}</span><p class="dg-p">${T(STANCE.mIt, STANCE.mEn)}</p></div>
       <div class="pb-watch"><span class="pb-lab">${T("Cosa può cambiare il quadro", "What could change the picture")}</span><ul class="pb-ul">${watch.slice(0, 3).map(w => `<li>${w}</li>`).join("")}</ul></div>
       <p class="pb-note">${T("Lettura educativa, non un consiglio finanziario. Si aggiorna da sola quando cambiano i dati", "Educational read, not financial advice. It updates on its own when the data change")} · ${M.updatedAt || ""}</p>
     </div>`;
@@ -400,16 +416,14 @@
     // "?" con spiegazione (hover o tocco)
     const info = key => MACRO_INFO[key]
       ? `<span class="info" tabindex="0">?<span class="info-pop">${MACRO_INFO[key]}</span></span>` : "";
-    // sparkline degli ultimi 3 anni (con linea dello zero se la serie la attraversa)
+    // sparkline degli ultimi 3 anni (linea coerente su tutte le card)
     const sparkSVG = pts => {
       if (!pts || pts.length < 2) return "";
       const min = Math.min(...pts), max = Math.max(...pts), span = (max - min) || 1;
       const W = 200, H = 34;
       const y = v => (H - 4 - (v - min) / span * (H - 8)).toFixed(1);
       const xy = pts.map((v, i) => `${(i / (pts.length - 1) * W).toFixed(1)},${y(v)}`);
-      const zero = (min < 0 && max > 0)
-        ? `<line x1="0" y1="${y(0)}" x2="${W}" y2="${y(0)}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3"/>` : "";
-      return `<div class="spark-wrap"><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${zero}
+      return `<div class="spark-wrap"><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
         <polyline points="${xy.join(" ")}" fill="none" stroke="var(--blue)" stroke-width="1.8"/>
         <circle cx="${W}" cy="${y(pts[pts.length - 1])}" r="2.5" fill="var(--blue)"/></svg>
         <div class="spark-cap">ultimi 3 anni</div></div>`;
@@ -417,11 +431,10 @@
     const track = `<div class="cycle-track">${(M.phases || []).map((p, i) =>
       `<span class="cy-step ${i === M.phaseIdx ? "active" : ""}">${p}</span>`).join('<span class="cy-arrow">→</span>')}</div>`;
     const signals = `<div class="sig-grid">${(M.signals || []).map(s => `
-      <div class="sig-card">
+      <div class="sig-card st-${s.state}">
         <div class="sig-top"><span class="sig-dot ${s.state}"></span><span class="sig-label">${s.label}</span>${info(s.label)}</div>
         <div class="sig-value">${s.value}</div>
         <div class="sig-note">${s.note}</div>
-        ${sparkSVG(s.spark)}
       </div>`).join("")}</div>`;
     // ---- curva dei rendimenti: oggi vs 6 mesi fa ----
     let curveCard = "";
@@ -488,23 +501,10 @@
         `<span class="li"><span class="ind-tag tag-${k}">${k}</span><span>${v}</span></span>`).join("")}</div>
       <div class="dg-snap macro-inds">${(M.indicators || []).map(i =>
       `<div class="dgs">${i.tag ? `<span class="ind-tag tag-${i.tag}">${i.tag}</span>` : ""}<span class="dgs-n">${i.label}</span><b>${i.value}</b>${info(i.label)}</div>`).join("")}</div>`;
-    // contesto del giorno: l'articolo del recap Bloomberg già importato
-    // (in italiano usa la traduzione fatta in pipeline, se presente)
-    const dig = ((window.TQ_NEWS || {})._market || []).filter(d => d && d.subject)[0];
-    let ctx = "";
-    if (dig && dig.essay) {
-      const IT = (window.TQ_LANG || "it") === "it";
-      const title = (IT && dig.tr && dig.tr.title) || dig.title;
-      const essay = (IT && dig.tr && dig.tr.essay) || dig.essay;
-      ctx = `<div class="card"><h3>Il contesto di oggi — dal Markets Daily</h3>
-        <div class="card-sub">${title}</div>
-        <h4 class="dg-h">${essay.heading}</h4>
-        ${essay.paras.slice(0, 3).map(p => `<p class="dg-p">${p}</p>`).join("")}
-        <button class="pill-btn" data-view="news" type="button">Leggi il recap completo →</button></div>`;
-    }
     const recap = macroPlaybook(M);
     box.innerHTML = `
-      <div class="card"><h3>Fase del ciclo economico (USA)${info("_fase")}</h3>
+      <div class="card macro-hero"><div class="mh-glow" aria-hidden="true"></div>
+        <h3>Fase del ciclo economico (USA)${info("_fase")}</h3>
         <div class="card-sub">${M.why || ""} — classificazione euristica dai segnali qui sotto, non una previsione.</div>
         ${track}${signals}</div>
       ${regimeCard}
@@ -513,115 +513,11 @@
       <div class="card"><h3>Indicatori</h3>
         <div class="card-sub">Fonte FRED (Federal Reserve di St. Louis), aggiornati ogni giorno</div>${inds}</div>
       ${recap}
-      ${ctx}
       <p class="macro-credit">Struttura ispirata al framework di <i>Global Macro Trading</i> (G. Gliner, Bloomberg Financial).</p>`;
-  }
-  const macroEl = document.getElementById("macro");
-  if (macroEl) macroEl.addEventListener("click", e => {
-    const b = e.target.closest("[data-view]");
-    if (b) showView(b.dataset.view);
-  });
-
-  // ============================================================
-  // Vista PORTAFOGLIO simulato
-  // ============================================================
-  function setPortWeight(t, w) {
-    if (!(w >= 0)) w = 0;
-    PORT[t] = Math.round(w * 10) / 10;
-    savePort();
-    renderPortfolio();
-    if (current) updateCoPortfolio();
-  }
-  function renderPortfolio() {
-    const box = $("#portfolioBody");
-    if (!box) return;
-    const IT = (window.TQ_LANG || "it") === "it";
-    const T = (it, en) => IT ? it : en;
-    const tickers = Object.keys(PORT).filter(t => COMPANIES[t]);
-    const cnt = $("#portHeadCount");
-    if (cnt) cnt.textContent = tickers.length ? `${tickers.length} ${tickers.length === 1 ? T("posizione", "position") : T("posizioni", "positions")}` : "";
-    const pc = $("#portCount"); if (pc) pc.textContent = tickers.length || "";
-    if (!tickers.length) {
-      box.innerHTML = `<div class="empty-note">${T("Il portafoglio è vuoto.<br>Apri una società e premi ＋ per aggiungerla, poi torna qui per regolare i pesi.", "The portfolio is empty.<br>Open a company and press ＋ to add it, then come back to adjust the weights.")}</div>`;
-      return;
-    }
-    const rows = tickers.map(t => {
-      const c = COMPANIES[t], s = Engine.computeAll(c, getOv(t)).synth;
-      return { t, c, w: +PORT[t] || 0, rating: s.finalScore, lab: s.finalLabel, up: s.avgUp, sector: (c.sector || "").split(" — ")[0] };
-    }).sort((a, b) => b.w - a.w);
-    const totW = rows.reduce((a, r) => a + r.w, 0) || 1;
-    const wRating = rows.reduce((a, r) => a + r.w * r.rating, 0) / totW;
-    const upRows = rows.filter(r => isFinite(r.up));
-    const upW = upRows.reduce((a, r) => a + r.w, 0) || 1;
-    const wUp = upRows.reduce((a, r) => a + r.w * r.up, 0) / upW;
-
-    const bySec = {};
-    rows.forEach(r => { bySec[r.sector] = (bySec[r.sector] || 0) + r.w; });
-    const secBars = Object.entries(bySec).sort((a, b) => b[1] - a[1]).map(([sec, w]) =>
-      `<div class="exp-row"><span class="exp-lab">${sec}</span><div class="exp-bar"><span style="width:${(w / totW * 100).toFixed(1)}%"></span></div><span class="exp-pct">${fmtN(w / totW * 100, 0)}%</span></div>`).join("");
-
-    const prof = { cyc: 0, def: 0, rate: 0 };
-    rows.forEach(r => { const ks = macroProfile(r.c).map(x => x.k); if (ks.includes("cyc") || ks.includes("grw")) prof.cyc += r.w; if (ks.includes("def")) prof.def += r.w; if (ks.includes("rate")) prof.rate += r.w; });
-    const profBar = (lab, w, tone) => `<div class="exp-row"><span class="exp-lab">${lab}</span><div class="exp-bar"><span class="bar-${tone}" style="width:${(w / totW * 100).toFixed(1)}%"></span></div><span class="exp-pct">${fmtN(w / totW * 100, 0)}%</span></div>`;
-
-    const sumWarn = Math.abs(totW - 100) > 0.5;
-    const posRows = rows.map(r => {
-      const col = ratingColorHex(r.rating);
-      return `<tr>
-        <td><button class="port-name" data-port-open="${r.t}"><span class="pn-logo" style="background:linear-gradient(135deg,${r.c.color1},${r.c.color2})">${r.t[0]}</span>${r.c.name}</button></td>
-        <td class="port-w"><input type="number" min="0" step="0.5" value="${r.w}" data-port-w="${r.t}" aria-label="peso"> <span class="pw-pct">${fmtN(r.w / totW * 100, 0)}%</span></td>
-        <td><span class="score-pill" style="background:${col}22;color:${col};border:1px solid ${col}55">${r.lab}</span></td>
-        <td class="${cls(r.up)}">${signP(r.up)}</td>
-        <td><button class="port-rm" data-port-rm="${r.t}" aria-label="rimuovi">✕</button></td>
-      </tr>`;
-    }).join("");
-
-    box.innerHTML = `
-      <div class="kpi-row port-kpis">
-        <div class="kpi"><div class="kpi-label">${T("Rating medio pesato", "Weighted avg. rating")}</div><div class="kpi-value" style="color:${ratingColorHex(wRating)}">${fmtN(wRating, 1)}</div><div class="kpi-sub">${T("su 10", "out of 10")}</div></div>
-        <div class="kpi"><div class="kpi-label">${T("Upside medio pesato", "Weighted avg. upside")}</div><div class="kpi-value ${cls(wUp)}">${signP(wUp)}</div><div class="kpi-sub">${upRows.length < rows.length ? T("esclude i target n.d.", "excludes n/a targets") : ""}</div></div>
-        <div class="kpi"><div class="kpi-label">${T("Posizioni", "Positions")}</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub ${sumWarn ? "neg" : "pos"}">${T("somma pesi", "weights sum")} ${fmtN(totW, 0)}${sumWarn ? " ⚠︎" : " ✓"}</div></div>
-      </div>
-      <div class="card">
-        <div class="port-head"><h3>${T("Posizioni", "Positions")}</h3>
-          <div class="port-tools"><button class="pill-btn" data-port-equal type="button">${T("Equipesa", "Equal weight")}</button><button class="pill-btn" data-port-norm type="button">${T("Normalizza a 100", "Normalize to 100")}</button></div>
-        </div>
-        <div class="tbl-wrap"><table class="tbl port-tbl"><thead><tr><th>${T("Società", "Company")}</th><th>${T("Peso", "Weight")}</th><th>Rating</th><th>Upside</th><th></th></tr></thead><tbody>${posRows}</tbody></table></div>
-      </div>
-      <div class="grid-2">
-        <div class="card"><h3>${T("Esposizione settoriale", "Sector exposure")}</h3><div class="exp-list">${secBars}</div></div>
-        <div class="card"><h3>${T("Profilo macro del portafoglio", "Portfolio macro profile")}</h3>
-          <div class="card-sub">${T("Quanto pesano i profili ciclico, difensivo e sensibile ai tassi", "How much cyclical, defensive and rate-sensitive profiles weigh")}</div>
-          <div class="exp-list">${profBar(T("Ciclico / growth", "Cyclical / growth"), prof.cyc, "orange")}${profBar(T("Difensivo", "Defensive"), prof.def, "green")}${profBar(T("Sensibile ai tassi", "Rate-sensitive"), prof.rate, "blue")}</div>
-        </div>
-      </div>`;
-  }
-  const portBodyEl = $("#portfolioBody");
-  if (portBodyEl) {
-    portBodyEl.addEventListener("change", e => {
-      const w = e.target.closest("[data-port-w]");
-      if (w) setPortWeight(w.dataset.portW, parseFloat(w.value));
-    });
-    portBodyEl.addEventListener("click", e => {
-      const open = e.target.closest("[data-port-open]");
-      if (open) return selectCompany(open.dataset.portOpen);
-      const rm = e.target.closest("[data-port-rm]");
-      if (rm) return togglePort(rm.dataset.portRm);
-      if (e.target.closest("[data-port-equal]")) {
-        const ts = Object.keys(PORT).filter(t => COMPANIES[t]);
-        const w = Math.round(1000 / ts.length) / 10;
-        ts.forEach(t => PORT[t] = w); savePort(); renderPortfolio(); return;
-      }
-      if (e.target.closest("[data-port-norm]")) {
-        const ts = Object.keys(PORT).filter(t => COMPANIES[t]);
-        const tot = ts.reduce((a, t) => a + (+PORT[t] || 0), 0) || 1;
-        ts.forEach(t => PORT[t] = Math.round(PORT[t] / tot * 1000) / 10); savePort(); renderPortfolio(); return;
-      }
-    });
   }
 
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "news", "macro", "portfolio", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "news", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
@@ -629,7 +525,6 @@
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
     if (name === "news") renderNews();
     if (name === "macro") renderMacro();
-    if (name === "portfolio") renderPortfolio();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
   }
@@ -652,7 +547,7 @@
     const up = h.toUpperCase();
     if (COMPANIES[h]) return selectCompany(h);
     if (COMPANIES[up]) return selectCompany(up);
-    if (["allstocks", "news", "macro", "portfolio"].includes(h)) return showView(h);
+    if (["allstocks", "news", "macro"].includes(h)) return showView(h);
     showView("landing");
   }
   window.addEventListener("hashchange", () => {
@@ -664,20 +559,46 @@
   const coBackEl = $("#coBack");
   if (coBackEl) coBackEl.addEventListener("click", () => showView(lastListView));
 
-  // tendina Impostazioni (si apre sotto il bottone; le voci sono in solo testo)
-  const settingsToggleEl = $("#settingsToggle");
-  if (settingsToggleEl) settingsToggleEl.addEventListener("click", () => {
-    const hidden = $("#settingsMenu").classList.toggle("hidden");
-    settingsToggleEl.classList.toggle("open", !hidden);
-    settingsToggleEl.setAttribute("aria-expanded", String(!hidden));
-  });
-  // sottovoce "Lingua" → mostra/nasconde le opzioni (testo semplice)
-  const langRowEl = $("#langRow");
-  if (langRowEl) langRowEl.addEventListener("click", () => {
-    const hidden = $("#langSwitch").classList.toggle("hidden");
-    langRowEl.classList.toggle("open", !hidden);
-    langRowEl.setAttribute("aria-expanded", String(!hidden));
-  });
+  // ---- Reveal on scroll (home): le sezioni si svelano scendendo ----
+  (function () {
+    const els = [...document.querySelectorAll("#landing .home-intro, #landing .step-card, #landing .home-sec-head, #landing .an-row, #landing .home-verdict")];
+    if (!els.length) return;
+    els.forEach(el => el.classList.add("reveal"));
+    // gli step della prima fila entrano scaglionati
+    document.querySelectorAll("#landing .home-steps .step-card").forEach((el, i) => { el.style.transitionDelay = (i * 80) + "ms"; });
+    const pending = new Set(els);
+    const settle = el => {                    // a reveal finito si torna alle transizioni normali (hover)
+      el.classList.remove("reveal", "in");
+      el.style.transitionDelay = "";
+    };
+    const revealEl = el => {
+      if (!pending.has(el)) return;
+      pending.delete(el);
+      if (io) io.unobserve(el);
+      el.classList.add("in");
+      const delay = parseFloat(el.style.transitionDelay) || 0;
+      setTimeout(() => settle(el), 950 + delay);
+    };
+    let io = null;
+    if ("IntersectionObserver" in window) {
+      io = new IntersectionObserver(entries => {
+        entries.forEach(en => { if (en.isIntersecting) revealEl(en.target); });
+      }, { rootMargin: "0px 0px -10% 0px", threshold: 0.05 });
+      els.forEach(el => io.observe(el));
+    }
+    // fallback su scroll: garantisce il reveal anche dove l'observer non scatta
+    const sweep = () => {
+      if (!pending.size) { window.removeEventListener("scroll", sweep); return; }
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const lim = vh * 0.92;
+      pending.forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.top < lim && r.bottom > 0) revealEl(el);
+      });
+    };
+    window.addEventListener("scroll", sweep, { passive: true });
+    sweep();                                  // quel che è già in vista appare subito
+  })();
 
   // barra laterale comprimibile (stato ricordato tra le sessioni)
   const SIDE_KEY = "tq_sidebar";
@@ -714,16 +635,6 @@
     renderBoard();
   });
 
-  // Home esplicativa: CTA "Esplora tutte le aziende" e "Apri un esempio"
-  const landingEl = $("#landing");
-  if (landingEl) landingEl.addEventListener("click", e => {
-    const goto = e.target.closest("[data-view]");
-    if (goto) { showView(goto.dataset.view); return; }
-    if (e.target.closest("[data-example]")) {
-      const top = sortBy(computeList(), "rating")[0];
-      if (top) selectCompany(top.t);
-    }
-  });
   $("#allSort").addEventListener("click", e => {
     const b = e.target.closest("button[data-sort]"); if (!b) return;
     allSort = b.dataset.sort;
@@ -771,53 +682,11 @@
     if (!current) return;
     toggleWatch(current.company._key || current.company.ticker);
   });
-  // bottone "aggiungi al portafoglio" nell'header
-  function updateCoPortfolio() {
-    const btn = $("#coPortfolio");
-    if (!btn || !current) return;
-    const t = current.company._key || current.company.ticker;
-    const on = PORT[t] != null;
-    btn.textContent = on ? "✓" : "＋";
-    btn.classList.toggle("on", on);
-    const b = $("#portCount"); if (b) b.textContent = Object.keys(PORT).length || "";
-  }
-  const coPortfolioEl = $("#coPortfolio");
-  if (coPortfolioEl) coPortfolioEl.addEventListener("click", () => {
-    if (current) togglePort(current.company._key || current.company.ticker);
-  });
   // link "apri la Macro" nella riga di contesto macro della scheda
   const coMacroEl = $("#coMacro");
   if (coMacroEl) coMacroEl.addEventListener("click", e => {
     if (e.target.closest("[data-view]")) showView("macro");
   });
-
-  // ---- sensitività interattiva del DCF ("E se…") ----
-  function updateWhatIf(panel) {
-    if (!panel || !current) return;
-    const val = k => parseFloat(panel.querySelector(`[data-whatif="${k}"]`).value);
-    const wacc = val("wacc"), gRaw = val("g"), exitM = val("exitM");
-    const g = Math.min(gRaw, wacc - 0.005);                 // g < WACC (Gordon)
-    const cur = current.company.currency;
-    const res = Engine.dcfWhatIf(current, { wacc, g, exitM });
-    const set = (k, txt, cl) => { const el = panel.querySelector(`[data-wi-out="${k}"]`); if (el) { el.textContent = txt; if (cl != null) el.className = "wi-v " + cl; } };
-    set("wacc", fmtP(wacc)); set("g", fmtP(gRaw)); set("exitM", fmtX(exitM, 1));
-    set("fair", fmtPrice(res.fair, cur)); set("upside", signP(res.upside), cls(res.upside));
-  }
-  const sectionsEl = $("#sections");
-  if (sectionsEl) {
-    sectionsEl.addEventListener("input", e => {
-      if (e.target.matches("[data-whatif]")) updateWhatIf(e.target.closest("[data-whatif-panel]"));
-    });
-    sectionsEl.addEventListener("click", e => {
-      if (!e.target.closest("[data-wi-reset]") || !current) return;
-      const panel = e.target.closest("[data-whatif-panel]");
-      const base = { wacc: current.wacc.wacc, g: current.dcf.g, exitM: current.dcf.exitM };
-      panel.querySelector('[data-whatif="wacc"]').value = base.wacc.toFixed(4);
-      panel.querySelector('[data-whatif="g"]').value = base.g.toFixed(4);
-      panel.querySelector('[data-whatif="exitM"]').value = base.exitM.toFixed(1);
-      updateWhatIf(panel);
-    });
-  }
 
   // ============================================================
   // SVG chart helpers
@@ -864,8 +733,8 @@
       xlab += `<text x="${cx}" y="${H - 6}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${lb}</text>`;
     });
     const legend = series.map(s => `<span class="li"><span class="sw" style="background:${s.color}"></span>${s.name}</span>`).join("");
-    const estNote = opts.estFrom != null ? `<span class="li"><span class="sw" style="background:rgba(255,255,255,0.35)"></span>${opts.estLabel || "anni di stima (trasparenti)"}</span>` : "";
-    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Grafico a barre'}">${grid}${bars}${xlab}</svg><div class="legend">${legend}${estNote}</div></div>`;
+    const estNote = opts.estFrom != null ? `<span class="li"><span class="sw" style="background:rgba(255,255,255,0.35)"></span>${opts.estLabel || "estimate years (translucent)"}</span>` : "";
+    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Bar chart'}">${grid}${bars}${xlab}</svg><div class="legend">${legend}${estNote}</div></div>`;
   }
 
   function lineChart(labels, series, opts = {}) {
@@ -888,7 +757,7 @@
       return `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linecap="round"/>${dots}`;
     }).join("");
     const legend = series.map(s => `<span class="li"><span class="sw" style="background:${s.color}"></span>${s.name}</span>`).join("");
-    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Grafico a linee'}">${grid}${paths}${xlab}</svg><div class="legend">${legend}</div></div>`;
+    return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Line chart'}">${grid}${paths}${xlab}</svg><div class="legend">${legend}</div></div>`;
   }
 
   function scatterChart(points, reg, opts = {}) {
@@ -1050,15 +919,26 @@
   function renderHeader(D) {
     const c = D.company;
     const logo = $("#coLogo");
-    logo.textContent = c.ticker[0];
-    logo.style.background = `linear-gradient(135deg, ${c.color1}, ${c.color2})`;
+    const key = c._key || c.ticker;
+    const tone = (window.TQ_LOGOS || {})[key];
+    logo.classList.remove("logo-tile", "tone-dark", "tone-light", "tone-mid");
+    if (tone) {
+      logo.textContent = "";
+      logo.style.background = "";
+      logo.classList.add("logo-tile", "tone-" + tone);
+      logo.dataset.logoFor = key;
+      logo.innerHTML = `<img src="assets/logos/${encodeURIComponent(key)}.png" alt="" decoding="async">`;
+    } else {
+      delete logo.dataset.logoFor;
+      logo.textContent = c.ticker[0];
+      logo.style.background = `linear-gradient(135deg, ${c.color1}, ${c.color2})`;
+    }
     $("#coName").textContent = c.name;
     $("#coMeta").textContent = `${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}`;
     const tagsEl = $("#coTags");
     if (tagsEl) tagsEl.innerHTML = macroProfile(c).map(t => `<span class="co-tag tag-${t.tone}">${t.label}</span>`).join("");
     const macroEl2 = $("#coMacro");
     if (macroEl2) macroEl2.innerHTML = macroLink(c);
-    updateCoPortfolio();
     const s = D.synth;
     $("#coKpis").innerHTML = `
       <div class="kpi"><div class="kpi-label">Prezzo</div><div class="kpi-value">${fmtPrice(c.price, c.currency)}</div><div class="kpi-sub">attuale</div></div>
@@ -1199,7 +1079,7 @@
           ${barChart(D.r.years.map(String), [
             { name: "Ricavi", data: c.fin.revenues, color: "#0a84ff" },
             { name: "Ebitda", data: c.fin.ebitda, color: "#5e5ce6" },
-          ], { estFrom: 3, aria: "Ricavi ed Ebitda per anno" })}
+          ], { estFrom: 3, aria: "Revenue and Ebitda by year" })}
         </div>
       </div>`;
   }
@@ -1241,7 +1121,7 @@
     const sp = rtbl([
       { section: "Stato Patrimoniale" },
       rowN("Patrimonio Netto di Gruppo", f.equity),
-      { cells: ["   vs Capitalizzazione di mercato", ...r.mktCap.map(fmtM), "n.d.", "n.d.", "n.d.", "", ""], cls: "row-sub" },
+      { cells: ["   vs Capitalizzazione di mercato", ...r.mktCap.map(fmtM), NA(), NA(), NA(), "", ""], cls: "row-sub" },
       { cells: ["   Mkt value/Book value", ...r.mktToBook.map(v => fmtX(v)), "", ""], cls: "row-sub" },
       rowN("Patrimonio di Terzi", f.minorities),
       rowN("Posizione Finanziaria Netta (PFN)", r.pfn),
@@ -1476,8 +1356,8 @@
     const M = D.mult, cur = D.company.currency;
     const rows = M.rows.map(x => ({
       cells: [x.label,
-        x.m5 ? fmtX(x.m5) : "n.d.", isFinite(x.tp5) ? fmtPrice(x.tp5, cur) : "n.d.", signP(x.up5),
-        x.m3 ? fmtX(x.m3) : "n.d.", isFinite(x.tp3) ? fmtPrice(x.tp3, cur) : "n.d.", signP(x.up3)],
+        x.m5 ? fmtX(x.m5) : NA(), isFinite(x.tp5) ? fmtPrice(x.tp5, cur) : NA(), signP(x.up5),
+        x.m3 ? fmtX(x.m3) : NA(), isFinite(x.tp3) ? fmtPrice(x.tp3, cur) : NA(), signP(x.up3)],
       cellCls: ["row-head", "", "", cls(x.up5), "", "", cls(x.up3)],
     }));
     rows.push({
@@ -1608,7 +1488,7 @@
     });
     const proj = tbl(head, [
       row("Ricavi", d.rev),
-      { cells: ["var. % a/a", ...d.rev.map((v, i) => i === 0 ? "n.d." : fmtP(v / d.rev[i - 1] - 1))], cls: "row-sub" },
+      { cells: ["var. % a/a", ...d.rev.map((v, i) => i === 0 ? NA() : fmtP(v / d.rev[i - 1] - 1))], cls: "row-sub" },
       row("Ebitda", d.ebitda),
       { cells: ["Ebitda margin %", ...d.ebitda.map((v, i) => fmtP(v / d.rev[i]))], cls: "row-sub" },
       row("Ammortamenti (−)", d.da.map(v => -v)),
@@ -1662,7 +1542,7 @@
         <h3>Discounted Cash Flow</h3>
         <div class="card-sub">Proiezione FCFF a 10 anni scontata al WACC (${fmtP(W.wacc)}) — 3 anni di stima analitica + 7 anni a ipotesi di modello (${cur} mln)</div>
         ${proj}
-        ${barChart(yl, [{ name: "FCFF (stima analitica)", data: d.fcff, color: "#0a84ff" }], { estFrom: 3, estLabel: "ipotesi di modello (anni 4-10)", aria: "FCFF per anno" })}
+        ${barChart(yl, [{ name: "FCFF (stima analitica)", data: d.fcff, color: "#0a84ff" }], { estFrom: 3, estLabel: "ipotesi di modello (anni 4-10)", aria: "FCFF by year" })}
       </div>
       <div class="grid-2">
         <div class="card"><h3>Metodo 1 — Gordon</h3>${gordon}</div>
@@ -1674,23 +1554,6 @@
           <div class="tp-card"><div class="t">Gordon growth</div><div class="p">${fmtPrice(d.fairGordon, cur)}</div><div class="d ${cls(d.upGordon)}">${signP(d.upGordon)}</div></div>
           <div class="tp-card"><div class="t">Exit multiple</div><div class="p">${fmtPrice(d.fairExit, cur)}</div><div class="d ${cls(d.upExit)}">${signP(d.upExit)}</div></div>
           <div class="tp-card" style="border-color:var(--border-strong)"><div class="t">Fair value medio</div><div class="p">${fmtPrice(d.fair, cur)}</div><div class="d ${cls(d.upside)}">${signP(d.upside)}</div></div>
-        </div>
-      </div>
-      <div class="card whatif" data-whatif-panel>
-        <h3>E se… — sensitività interattiva</h3>
-        <div class="card-sub">Muovi le ipotesi e osserva come cambiano fair value e upside. I valori di partenza sono quelli del modello.</div>
-        <div class="wi-grid">
-          <label class="wi-row"><span class="wi-lab">WACC <b data-wi-out="wacc">${fmtP(W.wacc)}</b></span>
-            <input type="range" data-whatif="wacc" min="${Math.max(0.02, W.wacc - 0.03).toFixed(4)}" max="${(W.wacc + 0.03).toFixed(4)}" step="0.0005" value="${W.wacc.toFixed(4)}"></label>
-          <label class="wi-row"><span class="wi-lab">Crescita perpetua (g) <b data-wi-out="g">${fmtP(d.g)}</b></span>
-            <input type="range" data-whatif="g" min="0" max="${Math.min(W.wacc - 0.005, 0.06).toFixed(4)}" step="0.0025" value="${d.g.toFixed(4)}"></label>
-          <label class="wi-row"><span class="wi-lab">Exit multiple EV/Ebitda <b data-wi-out="exitM">${fmtX(d.exitM, 1)}</b></span>
-            <input type="range" data-whatif="exitM" min="3" max="35" step="0.5" value="${d.exitM.toFixed(1)}"></label>
-        </div>
-        <div class="wi-result">
-          <div class="wi-cell"><span class="wi-k">Fair value</span><span class="wi-v" data-wi-out="fair">${fmtPrice(d.fair, cur)}</span></div>
-          <div class="wi-cell"><span class="wi-k">Upside</span><span class="wi-v ${cls(d.upside)}" data-wi-out="upside">${signP(d.upside)}</span></div>
-          <button class="wi-reset" type="button" data-wi-reset>Ripristina</button>
         </div>
       </div>
       <div class="grid-2">

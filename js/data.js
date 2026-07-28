@@ -1,5 +1,5 @@
 /* ============================================================
-   TINAZ QUANT — Dataset società (dati dimostrativi, in milioni)
+   Aequm — Dataset società (dati dimostrativi, in milioni)
    Ogni società contiene TUTTI gli input del modello Excel:
    riclassifiche (3 anni consuntivi + 3 anni di stima), profilo
    di business, liquidità, qualitativo, multipli storici, peer,

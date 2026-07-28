@@ -1,5 +1,5 @@
 /* ============================================================
-   TINAZ QUANT — Motore di calcolo
+   Aequm — Motore di calcolo
    Replica tutte le formule del modello Excel
    "Analysis_Financial_Figures.xlsx":
    1. Riclassifiche (CE, SP, Rendiconto, Indici di credito, Indici di mkt)
@@ -579,7 +579,8 @@ const Engine = (() => {
     else if (avgUp <= 0.35) quantNotch = 1;
     else quantNotch = 2;
 
-    const finalScore = matrix.score + (liq.notch + qual.notch + quantNotch) / 3;
+    // il rating vive su scala 0–10: i notch non possono spingerlo oltre gli estremi
+    const finalScore = Math.max(0, Math.min(10, matrix.score + (liq.notch + qual.notch + quantNotch) / 3));
     const finalLabel = numberToRating(finalScore);
     let giudizio, color;
     if (liq.avoid) { giudizio = "Evitare l'investimento (liquidità critica)"; color = "red"; }

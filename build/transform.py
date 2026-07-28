@@ -36,7 +36,7 @@ COUNTRY_IT = {
     "US": "Stati Uniti", "IT": "Italia", "FR": "Francia", "DE": "Germania",
     "ES": "Spagna", "NL": "Paesi Bassi", "CH": "Svizzera", "GB": "Regno Unito",
     "SE": "Svezia", "DK": "Danimarca", "FI": "Finlandia", "BE": "Belgio",
-    "IE": "Irlanda", "PT": "Portogallo", "AT": "Austria", "NO": "Norvegia",
+    "IE": "Irlanda", "PT": "Portogallo", "AT": "Austria", "NO": "Norvegia", "CA": "Canada",
 }
 # Country risk premium (Damodaran ~2024, indicativo)
 COUNTRY_CRP = {

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TINAZ QUANT — Analisi Fondamentale e Valutazione Azionaria</title>
-<meta name="description" content="Analisi fondamentale completa: riclassifiche, rating, liquidità, multipli, peer analysis, WACC, DCF e giudizio finale.">
+<title>Aequm — Fundamental Analysis &amp; Equity Valuation</title>
+<meta name="description" content="Complete fundamental analysis: reclassified financial statements, rating, liquidity, multiples, peer analysis, WACC, DCF and final verdict.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,25 +16,28 @@
 <aside class="sidebar" id="sidebar">
   <div class="side-top">
     <div class="brand" id="brandHome">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M3 17L9 11L13 15L21 7" stroke="url(#gradLogo)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M15 7H21V13" stroke="url(#gradLogo)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <defs><linearGradient id="gradLogo" x1="3" y1="17" x2="21" y2="7"><stop stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs>
+      <!-- marchio Aequm: la "A" il cui doppio traverso forma il segno "=" (aequus = equo, in equilibrio) -->
+      <svg class="brand-mark" width="23" height="23" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs><linearGradient id="gradLogo" x1="5.6" y1="26.6" x2="26.4" y2="5.2" gradientUnits="userSpaceOnUse"><stop stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs>
+        <g stroke="url(#gradLogo)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5.6 26.6 16 5.2l10.4 21.4"/>
+          <path d="M12.4 17.8h7.2M10.2 22.4h11.6"/>
+        </g>
       </svg>
-      <span class="brand-name nav-label">TINAZ<span class="brand-thin">QUANT</span></span>
+      <span class="brand-name nav-label">Aequm</span>
     </div>
-    <button class="side-toggle" id="sideToggle" aria-label="Comprimi o espandi la barra laterale" title="Comprimi/espandi">
+    <button class="side-toggle" id="sideToggle" aria-label="Collapse or expand the sidebar" title="Collapse/expand">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4v16M9 4h11M9 12h11M9 20h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </div>
-  <nav class="side-nav" id="sideNav" aria-label="Navigazione">
+  <nav class="side-nav" id="sideNav" aria-label="Navigation">
     <button data-view="landing" class="active" title="Home">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 11L12 3L21 11V20a1 1 0 0 1-1 1H15V14H9v7H4a1 1 0 0 1-1-1V11z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Home</span>
     </button>
-    <button data-view="allstocks" title="Tutte le aziende">
+    <button data-view="allstocks" title="All companies">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-6M21 19H3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span class="nav-label">Tutte le aziende</span>
+      <span class="nav-label">All companies</span>
     </button>
     <button data-view="news" title="News">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h13a1 1 0 0 1 1 1v12a2 2 0 0 0 2 2M4 5v13a2 2 0 0 0 2 2h14M4 5a0 0 0 0 0 0 0M8 9h6M8 13h6M8 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -43,186 +47,195 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Macro</span>
     </button>
-    <button data-view="portfolio" title="Portafoglio">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" stroke="currentColor" stroke-width="2"/></svg>
-      <span class="nav-label">Portafoglio</span>
-      <span class="side-badge" id="portCount"></span>
-    </button>
   </nav>
-  <div class="settings" id="settings">
-    <button class="settings-btn" id="settingsToggle" aria-expanded="false" title="Impostazioni">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v3M12 18.2v3M21.2 12h-3M5.8 12h-3M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1M18.5 18.5l-2.1-2.1M7.6 7.6L5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span class="nav-label">Impostazioni</span>
-      <svg class="set-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <div class="settings-menu hidden" id="settingsMenu">
-      <button class="set-item" id="langRow" type="button" aria-expanded="false">
-        Lingua
-        <span class="set-item-chev" aria-hidden="true">▸</span>
-      </button>
-      <div class="lang-switch hidden" id="langSwitch" role="group" aria-label="Lingua / Language">
-        <button data-lang="it" type="button">Italiano</button>
-        <button data-lang="en" type="button">English</button>
-      </div>
-    </div>
-  </div>
-  <p class="side-note nav-label" id="sideNote">Dati reali (Financial Modeling Prep, valori in milioni).</p>
+  <p class="side-note nav-label" id="sideNote">Real data, updated automatically (values in millions).</p>
 </aside>
 
-<!-- ===================== CONTENUTO ===================== -->
+<!-- ===================== CONTENT ===================== -->
 <div class="main-area">
 
-<!-- HOME / IN EVIDENZA -->
+<!-- HOME / FEATURED -->
 <div id="landing" class="view">
   <section class="hero">
     <div class="hero-glow"></div>
-    <h1 class="hero-title">The future of<br><span class="grad-text">quantitative investing.</span></h1>
-    <p class="hero-sub">Access the same types of financial metrics used by investment bankers and equity analysts.</p>
+    <div class="hero-fluid" id="heroFluid" aria-hidden="true"></div>
+    <h1 class="hero-title" data-split="chars" data-split-immediate data-split-delay="26" data-split-duration="1.05" data-split-y="46">The future of<br><span class="grad-text">quantitative investing.</span></h1>
+    <p class="hero-sub" data-split="words" data-split-immediate data-split-delay="34" data-split-duration="0.85" data-split-start="0.45" data-split-y="22">Access the same types of financial metrics used by investment bankers and equity analysts.</p>
   </section>
 
   <section class="home">
 
     <!-- Intro -->
     <div class="home-intro">
-      <h2 class="home-h2">Come funziona</h2>
-      <p class="home-lead">TINAZ QUANT replica passo per passo il metodo di analisi fondamentale e valutazione azionaria usato da analisti ed equity research. Scegli una società: il modello calcola in automatico un'analisi completa — dai bilanci riclassificati al giudizio finale — con dati reali sempre aggiornati.</p>
+      <h2 class="home-h2">How it works</h2>
+      <p class="home-lead">Aequm reproduces, step by step, the fundamental analysis and equity valuation method used by analysts and equity research teams. Pick a company and the model automatically computes a complete analysis — from the reclassified financial statements to the final verdict — with real, always up-to-date data.</p>
     </div>
 
-    <!-- 3 passi -->
+    <!-- 3 steps -->
     <div class="home-steps">
       <div class="step-card">
         <span class="step-num">01</span>
         <div class="step-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <h3>Scegli una società</h3>
-        <p>Dalla lista completa o dalla tua watchlist di preferiti.</p>
+        <h3>Pick a company</h3>
+        <p>From the full list or from your watchlist of favorites.</p>
       </div>
       <div class="step-card">
         <span class="step-num">02</span>
         <div class="step-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M9 9h6v6H9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 1.5v2M15 1.5v2M9 20.5v2M15 20.5v2M1.5 9h2M1.5 15h2M20.5 9h2M20.5 15h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <h3>Il modello calcola tutto</h3>
-        <p>Undici analisi collegate, dai bilanci al DCF, sulle stesse formule del metodo.</p>
+        <h3>The model computes everything</h3>
+        <p>Eleven linked analyses, from the financial statements to the DCF, using the method's own formulas.</p>
       </div>
       <div class="step-card">
         <span class="step-num">03</span>
         <div class="step-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 18l4-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <h3>Leggi il giudizio</h3>
-        <p>Un rating sintetico da 10 a 0, con target price medio e upside.</p>
+        <h3>Read the verdict</h3>
+        <p>A concise rating from 10 to 0, with an average target price and upside.</p>
       </div>
     </div>
 
-    <!-- Le 11 analisi -->
+    <!-- The eleven analyses -->
     <div class="home-sec-head">
-      <h2 class="home-h2">Le undici analisi</h2>
-      <p class="home-sub">Ogni scheda società è divisa in queste sezioni, nell'ordine del metodo.</p>
+      <h2 class="home-h2">The eleven analyses</h2>
+      <p class="home-sub">Every company page is divided into these sections, in the order of the method.</p>
     </div>
-    <div class="home-grid">
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg></div>
-        <h4>Sintesi</h4><p>Il giudizio finale che combina tutto: rating, target price e upside.</p>
+    <div class="an-list">
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">01</span>
+          <h3>Summary</h3>
+          <p>The one-page conclusion. Every analysis below flows into a single rating from 10 to 0, an average target price and the implied upside — so you can read the verdict first, then dive into the details.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M9 4v16" stroke="currentColor" stroke-width="2"/></svg></div>
-        <h4>Riclassifiche</h4><p>Conto economico, stato patrimoniale e rendiconto riclassificati: consuntivi e stime.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">02</span>
+          <h3>Restated financials</h3>
+          <p>The starting point. Income statement, balance sheet and cash flow are reclassified the way analysts read them — three years of actuals plus three years of estimates — so every later calculation speaks the same language.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M9 4v16" stroke="currentColor" stroke-width="2"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" stroke-width="2"/></svg></div>
-        <h4>Profilo di business</h4><p>Dieci driver qualitativi (paese, crescita, barriere, management…) → riga della matrice.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">03</span>
+          <h3>Business profile</h3>
+          <p>How solid is the business itself? Ten qualitative drivers — country, growth, entry barriers, technology, management, ownership and more — are scored and averaged into the row of the rating matrix.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="currentColor" stroke-width="2"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V11M9 20V6M14 20v-5M19 20V9M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
-        <h4>Profilo finanziario</h4><p>Sette metriche quantitative (margini, ROA, coverage, leva…) → colonna della matrice.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">04</span>
+          <h3>Financial profile</h3>
+          <p>What do the numbers say? Seven quantitative metrics — revenue size, margins, ROA, interest coverage, leverage, free cash flow and debt ratio — are each scored from 0 to 6 and become the column of the rating matrix.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V11M9 20V6M14 20v-5M19 20V9M3 20h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke="currentColor" stroke-width="2"/></svg></div>
-        <h4>Matrice del rating</h4><p>Business × finanziario danno il rating di base della società.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">05</span>
+          <h3>Rating matrix</h3>
+          <p>Business meets finance. Crossing the business profile (the row) with the financial profile (the column) yields the company's base rating — the anchor that the next steps adjust up or down.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke="currentColor" stroke-width="2"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3s6 6 6 10a6 6 0 0 1-12 0c0-4 6-10 6-10z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-        <h4>Liquidità</h4><p>Fonti e impieghi dei prossimi 12-18 mesi → capacità di coprire gli impegni.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">06</span>
+          <h3>Liquidity</h3>
+          <p>Can the company pay its bills? Sources and uses of cash over the next 12–18 months show whether commitments are comfortably covered — and adjust the rating by a notch, up or down.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3s6 6 6 10a6 6 0 0 1-12 0c0-4 6-10 6-10z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-        <h4>Mkt qualitativo</h4><p>Dodici domande sul titolo (Σ ÷ 3) che aggiustano il rating in notch.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">07</span>
+          <h3>Qualitative market</h3>
+          <p>What does the market think? Twelve questions about the stock — visibility, coverage, sentiment — whose answers, summed and divided by three, fine-tune the rating in notches.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v11H8l-4 4V5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 13l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
-        <h4>Multipli storici</h4><p>Multipli 5y/3y applicati alle metriche prospettiche → target price.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">08</span>
+          <h3>Historical multiples</h3>
+          <p>What would history pay? The company's own 5-year and 3-year average multiples are applied to its forward metrics, producing the first of three target prices.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3 13l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20L20 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="6" cy="17" r="1.6" fill="currentColor"/><circle cx="11" cy="12" r="1.6" fill="currentColor"/><circle cx="16" cy="8" r="1.6" fill="currentColor"/></svg></div>
-        <h4>Peer analysis</h4><p>Regressione multiplo ↔ crescita sui comparabili → target price.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">09</span>
+          <h3>Peer analysis</h3>
+          <p>What do comparables suggest? A regression between valuation multiples and expected growth across the peer group places the company on the line — and yields the second target price.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 3.5v17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 17.5L19.5 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.2 3.4"/><circle cx="9" cy="14.5" r="1.7" fill="currentColor"/><circle cx="13" cy="12.5" r="1.7" fill="currentColor"/><circle cx="16" cy="8.5" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor" opacity="0.45"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7.5" cy="7.5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="16.5" r="2.5" stroke="currentColor" stroke-width="2"/></svg></div>
-        <h4>WACC</h4><p>Costo del capitale con beta di settore (Damodaran) e struttura finanziaria.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">10</span>
+          <h3>WACC</h3>
+          <p>The price of capital. Cost of equity and cost of debt are blended using sector betas (Damodaran) and the company's capital structure — producing the discount rate the DCF relies on.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 5L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="7.5" cy="7.5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="16.5" cy="16.5" r="2.5" stroke="currentColor" stroke-width="2"/></svg></div>
       </article>
-      <article class="feat">
-        <div class="feat-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 7v5h-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <h4>DCF</h4><p>Flussi di cassa a 10 anni scontati, con Terminal Value Gordon ed exit multiple.</p>
+      <article class="an-row">
+        <div class="an-text">
+          <span class="an-num">11</span>
+          <h3>DCF</h3>
+          <p>What are future cash flows worth today? Ten years of projected free cash flow discounted at the WACC, with Gordon and exit-multiple terminal values — the third and final target price.</p>
+        </div>
+        <div class="an-visual"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 20.5V10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M9.8 20.5v-8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/><path d="M15.1 20.5v-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.48"/><path d="M20.4 20.5v-4.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.28"/><path d="M20 5H7M7 5l3.2-3M7 5l3.2 3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </article>
     </div>
 
-    <!-- Il giudizio finale -->
+    <!-- The final verdict -->
     <div class="home-verdict">
       <div class="home-sec-head">
-        <h2 class="home-h2">Il giudizio finale</h2>
-        <p class="home-sub">Il rating combina la matrice business × finanziario con gli aggiustamenti in notch di liquidità, qualità e valutazione di mercato, su una scala da 10 a 0.</p>
+        <span class="home-kicker">The output</span>
+        <h2 class="home-h2">The final verdict</h2>
+        <p class="home-sub">The rating combines the business × financial matrix with the notch adjustments for liquidity, quality and market valuation, on a scale from 10 to 0.</p>
       </div>
       <div class="scale">
         <div class="scale-bar"></div>
         <div class="scale-labels">
-          <span>10 · Eccellente</span>
-          <span>6 · Solido</span>
-          <span>3 · Debole</span>
-          <span>0 · Critico</span>
+          <span>0 · Critical</span>
+          <span>3 · Weak</span>
+          <span>6 · Solid</span>
+          <span>10 · Excellent</span>
         </div>
-      </div>
-    </div>
-
-    <!-- Dati + CTA -->
-    <div class="home-foot">
-      <div class="foot-card">
-        <div class="fc-ic"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z" stroke="currentColor" stroke-width="2"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" stroke="currentColor" stroke-width="2"/></svg></div>
-        <div>
-          <h4>Dati reali, sempre aggiornati</h4>
-          <p class="hero-note" id="dataNote">Dati reali (Financial Modeling Prep, valori in milioni).</p>
-        </div>
-      </div>
-      <div class="home-cta">
-        <button class="cta-primary" type="button" data-view="allstocks">Esplora tutte le aziende →</button>
-        <button class="cta-ghost" type="button" data-example>Apri un esempio</button>
       </div>
     </div>
 
   </section>
 </div>
 
-<!-- TUTTE LE AZIENDE -->
+<!-- ALL COMPANIES -->
 <section id="allstocks" class="view allstocks hidden">
   <div class="allstocks-head">
-    <h2 class="allstocks-title">Tutte le aziende</h2>
+    <h2 class="allstocks-title">All companies</h2>
     <span class="allstocks-count" id="allCount"></span>
   </div>
   <div class="allstocks-bar">
     <div class="all-search">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M20 20L16.5 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="allSearch" type="text" placeholder="Cerca un'azienda…" autocomplete="off" aria-label="Cerca tra tutte le aziende">
+      <input id="allSearch" type="text" placeholder="Search a company…" autocomplete="off" aria-label="Search all companies">
     </div>
-    <div class="seg" id="allScope" role="group" aria-label="Ambito">
-      <button data-scope="all" class="active">Tutte</button>
+    <div class="seg" id="allScope" role="group" aria-label="Scope">
+      <button data-scope="all" class="active">All</button>
       <button data-scope="watchlist">★ Watchlist</button>
     </div>
-    <div class="filt" id="allFilt" role="group" aria-label="Filtri">
+    <div class="filt" id="allFilt" role="group" aria-label="Filters">
       <span class="filt-lab">Rating</span>
-      <button class="filt-op" id="fRatingOp" type="button" title="Maggiore o minore">≥</button>
-      <input class="filt-in" id="fRatingVal" type="number" min="0" max="10" step="0.5" placeholder="n" aria-label="Soglia rating">
+      <button class="filt-op" id="fRatingOp" type="button" title="Greater or less than">≥</button>
+      <input class="filt-in" id="fRatingVal" type="number" min="0" max="10" step="0.5" placeholder="n" aria-label="Rating threshold">
       <span class="filt-div"></span>
       <span class="filt-lab">Upside</span>
-      <button class="filt-op" id="fUpOp" type="button" title="Maggiore o minore">≥</button>
-      <input class="filt-in" id="fUpVal" type="number" step="5" placeholder="n" aria-label="Soglia upside">
+      <button class="filt-op" id="fUpOp" type="button" title="Greater or less than">≥</button>
+      <input class="filt-in" id="fUpVal" type="number" step="5" placeholder="n" aria-label="Upside threshold">
       <span class="filt-lab">%</span>
     </div>
-    <div class="seg" id="allSort" role="group" aria-label="Ordina">
+    <div class="seg" id="allSort" role="group" aria-label="Sort">
       <button data-sort="rating" class="active">Rating</button>
       <button data-sort="upside">Upside</button>
       <button data-sort="az">A-Z</button>
@@ -240,15 +253,6 @@
   <div id="newsList"></div>
 </section>
 
-<!-- PORTAFOGLIO -->
-<section id="portfolio" class="view allstocks hidden">
-  <div class="allstocks-head">
-    <h2 class="allstocks-title">Portafoglio simulato</h2>
-    <span class="allstocks-count" id="portHeadCount"></span>
-  </div>
-  <div id="portfolioBody"></div>
-</section>
-
 <!-- MACRO -->
 <section id="macro" class="view allstocks hidden">
   <div class="allstocks-head">
@@ -258,10 +262,10 @@
   <div id="macroBody"></div>
 </section>
 
-<!-- DASHBOARD SOCIETÀ -->
+<!-- COMPANY DASHBOARD -->
 <main id="dashboard" class="view dashboard hidden">
 
-  <button class="back-btn co-back" id="coBack" aria-label="Torna alla lista">← Indietro</button>
+  <button class="back-btn co-back" id="coBack" aria-label="Back to the list">← Back</button>
 
   <header class="co-header">
     <div class="co-identity">
@@ -272,8 +276,7 @@
         <div class="co-tags" id="coTags"></div>
       </div>
       <div class="co-actions">
-        <button class="watch-btn" id="coPortfolio" aria-label="Aggiungi al portafoglio" title="Portafoglio">＋</button>
-        <button class="watch-btn" id="coWatch" aria-label="Aggiungi alla watchlist">☆</button>
+        <button class="watch-btn" id="coWatch" aria-label="Add to watchlist">☆</button>
       </div>
     </div>
     <div class="co-kpis" id="coKpis"></div>
@@ -281,15 +284,15 @@
   </header>
 
   <div class="section-nav-wrap">
-    <nav class="section-nav" id="sectionNav" aria-label="Sezioni analisi">
-      <button data-sec="sintesi" class="active">Sintesi</button>
-      <button data-sec="riclassifiche">Riclassifiche</button>
+    <nav class="section-nav" id="sectionNav" aria-label="Analysis sections">
+      <button data-sec="sintesi" class="active">Summary</button>
+      <button data-sec="riclassifiche">Statements</button>
       <button data-sec="business">Business</button>
-      <button data-sec="finanziario">Finanziario</button>
+      <button data-sec="finanziario">Financial</button>
       <button data-sec="rating">Rating</button>
-      <button data-sec="liquidita">Liquidità</button>
-      <button data-sec="qualitativo">Qualitativo</button>
-      <button data-sec="multipli">Multipli</button>
+      <button data-sec="liquidita">Liquidity</button>
+      <button data-sec="qualitativo">Qualitative</button>
+      <button data-sec="multipli">Multiples</button>
       <button data-sec="peer">Peer</button>
       <button data-sec="wacc">WACC</button>
       <button data-sec="dcf">DCF</button>
@@ -299,7 +302,7 @@
   <div id="sections"></div>
 
   <footer class="footer">
-    <p>TINAZ QUANT · Modello di analisi fondamentale e valutazione azionaria · Non costituisce consulenza finanziaria.</p>
+    <p>Aequm · Fundamental analysis and equity valuation model · Not investment advice.</p>
   </footer>
 </main>
 
@@ -309,9 +312,16 @@
 <script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
 <script src="js/companies-data.js"></script>
+<script src="js/logos-data.js"></script>
 <script src="js/macro-data.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
 <script src="js/boot.js"></script>
+<script src="js/vendor/three.min.js"></script>
+<script src="js/liquid-ether.js"></script>
+<script src="js/vendor/gsap.min.js"></script>
+<script src="js/vendor/ScrollTrigger.min.js"></script>
+<script src="js/vendor/SplitText.min.js"></script>
+<script src="js/split-text.js"></script>
 </body>
 </html>

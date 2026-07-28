@@ -1,10 +1,47 @@
-# TINAZ QUANT — Pipeline dati reali
+# Aequm — Pipeline dati reali
 
-Questo script scarica i fondamentali reali e aggiornati da **Financial Modeling
-Prep (FMP)** per l'S&P 500 + le principali società europee, li trasforma nello
-schema del modello di valutazione e scrive `../data/companies.json`, che il sito
-carica automaticamente all'avvio. Se il file non esiste, il sito continua a
-funzionare con i 6 titoli dimostrativi.
+Questi script scaricano i fondamentali reali, li trasformano nello schema del
+modello di valutazione e scrivono `../data/companies.json`, che il sito carica
+all'avvio. Se il file non esiste, il sito continua a funzionare con i 6 titoli
+dimostrativi.
+
+## Due fonti possibili (`--source`)
+
+| | `--source yahoo` (predefinita nello script giornaliero) | `--source fmp` |
+|---|---|---|
+| Chiave API | **no** | sì (`FMP_API_KEY`) |
+| Costo | gratis | gratis ma limitato / a pagamento |
+| Copertura | **114 USA + blue chip europee**, tutto ogni giorno | 44 titoli USA sul piano free (gli altri 402) |
+| Affidabilità | endpoint **non ufficiali**: possono cambiare | API ufficiale e stabile |
+
+**Perché Yahoo è la fonte principale**: il piano gratuito FMP sblocca solo 44
+dei 245 titoli dell'universo e nessuna società europea. Yahoo copre anche
+Milano, Parigi, Francoforte, Amsterdam, Madrid, Zurigo, Londra e i mercati
+nordici, senza chiave e senza limite giornaliero.
+
+**Il rischio da conoscere**: `yfinance` interroga endpoint interni di Yahoo, non
+un'API pubblica con garanzie. Se Yahoo cambia qualcosa, l'aggiornamento fallisce.
+Per questo `build.py` **non cancella mai i dati vecchi** quando un titolo non si
+scarica: nel peggiore dei casi il sito resta fermo all'ultimo dato buono.
+
+`build/yahoo.py` rimette i dati di Yahoo nella **stessa forma** prodotta da FMP,
+così `transform.py` (tutta la logica del modello) resta uno solo per entrambe le
+fonti. Si occupa anche di un problema insidioso: molte società europee quotano
+in una valuta e pubblicano i bilanci in un'altra (AstraZeneca quota in **penny**
+inglesi con conti in **dollari**, Equinor in corone con conti in dollari). I
+prezzi vengono quindi convertiti nella valuta di bilancio al **cambio storico**
+di ciascun esercizio; senza questa conversione il confronto prezzo/target price
+sarebbe sbagliato anche di 100 volte.
+
+```bash
+python3 build.py --source yahoo              # tutto l'universo (USA + Europa)
+python3 build.py --source yahoo --tickers "MC.PA,SAP.DE"
+python3 logos.py                             # loghi mancanti + js/logos-data.js
+```
+
+---
+
+## Fonte FMP (storica)
 
 Lo script usa la nuova **API "stable"** di FMP (le vecchie `/api/v3` sono
 dismesse per le chiavi create dopo agosto 2025).

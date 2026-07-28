@@ -27,7 +27,8 @@ import urllib.request
 import urllib.error
 
 from transform import transform
-from config import US_TICKERS, EUROPE_TICKERS, PEERS_PER_COMPANY
+from config import US_TICKERS, EUROPE_TICKERS, EUROPE_BLUE_CHIPS, PEERS_PER_COMPANY
+from yahoo import fetch_company as yahoo_fetch
 
 # API "stable" di FMP (le vecchie /api/v3 sono dismesse per le chiavi nuove)
 BASE = "https://financialmodelingprep.com/stable"
@@ -212,16 +213,21 @@ def main():
                     help="riparte da zero (default: accumula sulle società già salvate)")
     ap.add_argument("--add-new", action="store_true",
                     help="scarica solo le società NON ancora salvate (per aggiungerne di nuove)")
+    ap.add_argument("--source", choices=["fmp", "yahoo"], default="fmp",
+                    help="fonte dati: fmp (chiave, solo 44 titoli sul free) "
+                         "oppure yahoo (gratis, senza chiave, anche Europa)")
     ap.add_argument("--rotate", type=int, default=0,
                     help="ogni giorno elabora una finestra rotante di N titoli (per l'aggiornamento quotidiano automatico)")
     args = ap.parse_args()
 
-    if not API_KEY:
+    # la chiave serve solo alla fonte FMP: Yahoo è gratuito e senza chiave
+    if args.source == "fmp" and not API_KEY:
         print("⚠️  Imposta la variabile d'ambiente FMP_API_KEY con la tua chiave.")
         print('    export FMP_API_KEY="..."')
         sys.exit(1)
 
-    update_risk_free()   # Treasury 10Y → market_params.json (se disponibile)
+    if API_KEY:
+        update_risk_free()   # Treasury 10Y → market_params.json (se disponibile)
 
     if args.tickers:
         tickers = [t.strip() for t in args.tickers.split(",") if t.strip()]
@@ -230,7 +236,9 @@ def main():
         if not args.europe_only:
             tickers += US_TICKERS
         if not args.us_only:
-            tickers += EUROPE_TICKERS   # richiede piano a pagamento (free = solo USA)
+            # con Yahoo l'Europa è accessibile: si prendono le blue chip
+            # (le società che contano). Con FMP servirebbe il piano a pagamento.
+            tickers += EUROPE_BLUE_CHIPS if args.source == "yahoo" else EUROPE_TICKERS
 
     # accumula sulle società già scaricate (utile col piano gratuito, che ha
     # un limite giornaliero: così più run in giorni diversi si sommano)
@@ -253,7 +261,8 @@ def main():
     # ricontrolliamo (se passi a un piano a pagamento, tornano da soli). Con
     # --tickers espliciti proviamo comunque (l'utente li ha chiesti apposta).
     locked = load_locked()
-    if not args.tickers:
+    # il blocco 402 riguarda solo FMP: su Yahoo quei simboli si scaricano
+    if not args.tickers and args.source == "fmp":
         before = len(tickers)
         tickers = [t for t in tickers if not locked_recently(locked, t)]
         skipped = before - len(tickers)
@@ -283,22 +292,26 @@ def main():
         print(f"[{i}/{len(tickers)}] {t}", end=" ")
         try:
             disp = t.split(".")[0]                 # simbolo mostrato (es. RACE)
-            data = fetch_company(t)
-            if isinstance(data, dict) and data.get("_premium"):
-                locked[t] = datetime.date.today().isoformat()   # bloccato: ricorda la data
-                prem += 1
-                print("🔒 premium (piano free)")
-                continue                           # 1 sola chiamata spesa, salta il resto
-            company = transform(disp, data)
+            if args.source == "yahoo":
+                data = yahoo_fetch(t)
+            else:
+                data = fetch_company(t)
+                if isinstance(data, dict) and data.get("_premium"):
+                    locked[t] = datetime.date.today().isoformat()   # bloccato: ricorda la data
+                    prem += 1
+                    print("🔒 premium (piano free)")
+                    continue                       # 1 sola chiamata spesa, salta il resto
+            company = transform(disp, data) if data else None
             if company and company["fin"]["revenues"][2]:
                 companies[t] = company             # chiave = ticker completo (univoco)
                 locked.pop(t, None)                # caricato: se era bloccato, sbloccalo
-                items = fetch_news(t)              # endpoint premium: [] sul piano free
+                items = fetch_news(t) if args.source == "fmp" else []
                 if items:
                     news[t] = items
                 ok += 1
                 print(f"✓  rating input pronto" + (f" · {len(items)} news" if items else ""))
             else:
+                # NB: se era già stato scaricato in passato, il dato vecchio resta
                 ko += 1
                 print("—  dati insufficienti")
         except Exception as e:
@@ -313,7 +326,7 @@ def main():
 
     out = {
         "generatedAt": datetime.datetime.now().isoformat(),
-        "source": "Financial Modeling Prep",
+        "source": "Yahoo Finance" if args.source == "yahoo" else "Financial Modeling Prep",
         "count": len(companies),
         "companies": companies,
         "news": news,

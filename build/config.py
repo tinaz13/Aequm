@@ -36,6 +36,37 @@ US_TICKERS = [
 
 # Principali società europee (FTSE MIB, CAC 40, DAX, IBEX, AEX, SMI…)
 # Ticker nel formato Financial Modeling Prog (suffisso di borsa).
+# ----------------------------------------------------------------------
+# Blue chip europee: le società più importanti del continente (Euro Stoxx 50
+# più i grandi nomi svizzeri e britannici), non l'intero listino. È la lista
+# usata di default con la fonte Yahoo (--source yahoo), scelta per avere le
+# aziende che contano davvero invece di centinaia di small cap.
+# Simboli nel formato Yahoo: .MI Milano · .PA Parigi · .DE Francoforte
+# .AS Amsterdam · .MC Madrid · .SW Zurigo · .L Londra · .CO Copenaghen
+# ----------------------------------------------------------------------
+EUROPE_BLUE_CHIPS = [
+    # Italia
+    "ENI.MI", "ENEL.MI", "ISP.MI", "UCG.MI", "RACE.MI", "STLAM.MI", "G.MI",
+    "MONC.MI", "PRY.MI", "TRN.MI", "SRG.MI", "LDO.MI", "CPR.MI", "REC.MI",
+    # Francia
+    "MC.PA", "OR.PA", "TTE.PA", "SAN.PA", "AIR.PA", "SU.PA", "AI.PA",
+    "BNP.PA", "RMS.PA", "EL.PA", "DG.PA", "CAP.PA", "KER.PA", "SGO.PA",
+    # Germania
+    "SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "MBG.DE", "BMW.DE", "BAS.DE",
+    "MUV2.DE", "IFX.DE", "ADS.DE", "DBK.DE", "RWE.DE", "VOW3.DE", "MRK.DE",
+    # Paesi Bassi / Belgio
+    "ASML.AS", "INGA.AS", "PHIA.AS", "AD.AS", "HEIA.AS", "WKL.AS", "ABI.BR",
+    # Spagna / Portogallo
+    "ITX.MC", "SAN.MC", "IBE.MC", "BBVA.MC", "TEF.MC", "AENA.MC",
+    # Svizzera
+    "NESN.SW", "ROG.SW", "NOVN.SW", "UBSG.SW", "ZURN.SW", "ABBN.SW", "CFR.SW",
+    # Regno Unito
+    "AZN.L", "SHEL.L", "HSBA.L", "ULVR.L", "BP.L", "GSK.L", "RIO.L",
+    "DGE.L", "BATS.L", "LSEG.L", "REL.L", "NG.L",
+    # Nordici
+    "NOVO-B.CO", "ATCO-A.ST", "VOLV-B.ST", "EQNR.OL", "NDA-FI.HE",
+]
+
 EUROPE_TICKERS = [
     # --- Italia (FTSE MIB) ---
     "RACE.MI", "ENEL.MI", "ENI.MI", "ISP.MI", "UCG.MI", "STLAM.MI", "G.MI",

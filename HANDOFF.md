@@ -1,6 +1,17 @@
-# TINAZ QUANT — Handoff
+# Aequm (ex TINAZ QUANT) — Handoff
 
 Documento per riprendere il progetto in una nuova sessione. Ultimo aggiornamento: 7 luglio 2026.
+
+> **AGGIORNAMENTO 16 luglio 2026 — ribranding "Aequm".** Il sito si chiama ora **Aequm**
+> (titolo, brand in sidebar, footer); la cartella e i nomi dei file NON sono cambiati.
+> **Inglese unica lingua**: i18n.js forza `LANG="en"` (selettore lingua e chiave
+> `tq_lang` rimossi; il dizionario IT→EN resta perché le stringhe sorgente nel codice
+> sono ancora in italiano e vengono tradotte a runtime). **Rimossi**: la voce
+> Impostazioni della sidebar, l'intera funzione Portafoglio simulato (vista, badge,
+> bottone ＋ nell'header società, codice PORT/renderPortfolio, CSS) e il pannello
+> interattivo "E se…" del DCF (le heatmap di sensitivity statiche restano).
+> Le sezioni sottostanti che descrivono lingua IT/EN, impostazioni e portafoglio
+> sono quindi superate su quei punti.
 
 ---
 
