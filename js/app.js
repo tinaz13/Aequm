@@ -486,6 +486,23 @@
         <div class="tr-unlocks">${unlockRow}</div>
       </div>`;
 
+    // curva dal primo giorno: è l'unica misura che non ha bisogno di un
+    // orizzonte chiuso, quindi si può mostrare subito — purché sia detto
+    // chiaramente che non è ancora significativa
+    const last = A.curve[A.curve.length - 1];
+    const liveCurve = A.curve.length > 2 ? `
+      <div class="card">
+        <div class="tr-head"><h3>Since inception</h3><span class="tr-badge">not yet significant</span></div>
+        <div class="card-sub">Equal-weight portfolio of every company rated 8 or above, rebalanced at each snapshot, against the equal-weight universe — ${A.spanDays} day${A.spanDays === 1 ? "" : "s"} of history</div>
+        <div class="co-kpis tr-kpis">
+          <div class="kpi"><div class="kpi-label">Model</div><div class="kpi-value ${cls(last.model - 1)}">${signP(last.model - 1)}</div><div class="kpi-sub">rating 8 and above</div></div>
+          <div class="kpi"><div class="kpi-label">Universe</div><div class="kpi-value ${cls(last.bench - 1)}">${signP(last.bench - 1)}</div><div class="kpi-sub">equal weight</div></div>
+          <div class="kpi"><div class="kpi-label">Difference</div><div class="kpi-value ${cls(last.model - last.bench)}">${signP(last.model - last.bench)}</div><div class="kpi-sub">selection effect</div></div>
+        </div>
+        ${curveChart(A.curve)}
+        <p class="tr-note">A few weeks of one portfolio is noise, not evidence: this panel is here to show the measurement running, not to make a claim. The statistics that can actually support a claim appear as the horizons above close.</p>
+      </div>` : "";
+
     if (!A.ready) {
       const next = A.horizons.find(h => h.unlocksOn);
       box.innerHTML = header + `
@@ -493,7 +510,7 @@
           <h3>Measurements are accumulating</h3>
           <div class="card-sub">The first horizon closes on ${fmtDay(next && next.unlocksOn)}. Until a snapshot has a matching one far enough ahead, there is nothing honest to report.</div>
           <p class="tr-note">A track record could be manufactured instantly by re-running today's model on past prices — and it would be worthless: today's financials and estimates were not knowable back then, so the result would be look-ahead bias, not skill. What follows is measured forward only.</p>
-        </div>` + methodologyCard();
+        </div>` + liveCurve + methodologyCard();
       return;
     }
 
@@ -557,9 +574,7 @@
           <div class="card-sub">If the model ranks well, this column falls from top to bottom</div>${bTbl}</div>
         ${calibCard}
       </div>
-      ${A.curve.length > 2 ? `<div class="card"><h3>Cumulative return</h3>
-        <div class="card-sub">Equal-weight portfolio of every company rated 8 or above, rebalanced at each snapshot, against the equal-weight universe</div>
-        ${curveChart(A.curve)}</div>` : ""}
+      ${liveCurve}
       ` + methodologyCard();
   }
 
@@ -836,6 +851,8 @@
     if (!current) return;
     toggleWatch(current.company._key || current.company.ticker);
   });
+  const coPdfEl = $("#coPdf");
+  if (coPdfEl) coPdfEl.addEventListener("click", downloadReport);
   // ============================================================
   // SVG chart helpers
   // ============================================================
@@ -1143,94 +1160,242 @@
     diversificazione: "business diversification",
   };
 
-  function thesisCard(D) {
-    const c = D.company, s = D.synth, cur = c.currency;
-    const triggers = [];
+  // giudizi del motore (italiani) → aggettivi inglesi per la prosa
+  const GIU_EN = {
+    // profilo finanziario / liquidità / giudizio finale
+    "Eccellente": "excellent", "Ottimo": "very good", "Buono": "good",
+    "Sufficiente": "adequate", "Insufficiente": "weak", "Gravemente insufficiente": "severely weak",
+    "Soddisfacente": "satisfactory", "Critica": "critical", "Molto buono": "very good",
+    "Discreto": "fair", "Debole": "weak", "Rischioso": "risky", "Critico": "critical",
+    // profilo di business (scala propria: da "molto solido" a "pericolante")
+    "Molto solido": "very solid", "Solido": "solid", "Stabile": "stable",
+    "Poco stabile": "unstable", "Logoro": "worn", "Pericolante": "fragile",
+    // verdetto speciale quando la liquidità è sotto 0,80x
+    "Evitare l'investimento (liquidità critica)": "avoid — liquidity is critical",
+  };
+  const gEn = g => GIU_EN[g] || (g || "").toLowerCase();
+  // "a", "a and b", "a, b and c"
+  const joinEn = a => a.length <= 1 ? (a[0] || "")
+    : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
-    // --- profilo finanziario: 7 metriche con score 0-6 ---
-    // si tengono le 3 migliori e le 3 peggiori, così le 10 voci del profilo
-    // di business trovano comunque posto e la tesi non diventa un elenco
-    // di soli indici di bilancio
-    const finTxt = (m, i) => {
-      const en = FIN_EN[i];
-      // le tre metriche sul debito (leverage, FCF/PFN, PFN/CIN) perdono senso
-      // in posizione di cassa netta: il valore grezzo sarebbe un multiplo
-      // negativo senza significato economico
-      const val = (D.fp.netCash && i >= 4) ? " (net cash position)"
-                : isFinite(m.value) ? ` (${en.fmt(m.value)})` : "";
-      return { score: m.score, txt: `<b>${en.name}</b> scores ${m.score}/6${val}` };
-    };
-    const fin = D.fp.metrics.map((m, i) => (FIN_EN[i] ? finTxt(m, i) : null)).filter(Boolean);
-    const pros = fin.filter(x => x.score >= 5).sort((a, b) => b.score - a.score).slice(0, 3).map(x => x.txt);
-    const cons = fin.filter(x => x.score <= 2).sort((a, b) => a.score - b.score).slice(0, 3).map(x => x.txt);
+  // ============================================================
+  // Narrativa completa della società — il testo del report PDF.
+  // Ogni frase nasce da un numero del modello: se il numero cambia,
+  // cambia la frase. Nessun testo scritto a mano per singola società.
+  // ============================================================
+  function narrative(D) {
+    const c = D.company, s = D.synth, r = D.r, cur = c.currency, P = c.price;
+    const f = c.fin;
+    const out = [];
+    const M = n => fmtM(n) + " " + cur + " mln";
 
-    // --- profilo di business: punteggi rapportati al massimo del driver ---
-    const bus = D.bp.scores.filter(b => BUS_EN[b.key])
-      .map(b => ({ ...b, ratio: b.score / b.max, txt: `<b>${BUS_EN[b.key]}</b> rated ${b.score}/${b.max}` }));
-    pros.push(...bus.filter(b => b.ratio >= 0.78).sort((a, b) => b.ratio - a.ratio).slice(0, 2).map(b => b.txt));
-    cons.push(...bus.filter(b => b.ratio <= 0.32).sort((a, b) => a.ratio - b.ratio).slice(0, 2).map(b => b.txt));
-
-    // --- liquidità: rapporto fonti/impieghi sui prossimi 12-18 mesi ---
-    const li = D.liq.index;
-    if (D.liq.avoid) cons.push(`<b>liquidity is critical</b>: sources cover only ${fmtX(li)} of the commitments due in the next 12–18 months`);
-    else if (D.liq.notch > 0) pros.push(`<b>liquidity is comfortable</b>: sources cover ${fmtX(li)} of the next 12–18 months of commitments`);
-    else if (D.liq.notch < 0) cons.push(`<b>liquidity is tight</b>: sources cover ${fmtX(li)} of the next 12–18 months of commitments`);
-
-    // --- valutazione: quali metodi reggono e che cosa dicono ---
-    const used = s.targets.filter(t => t.relevant && isFinite(t.tp));
-    const dropped = s.targets.filter(t => !t.relevant);
-    const METH = { mult: "historical multiples", peer: "the peer regression", dcf: "the DCF" };
-    if (isFinite(s.avgUp)) {
-      const where = used.map(t => METH[t.key]).join(", ");
-      if (s.avgUp >= 0.20) pros.push(`<b>valuation</b>: ${where} point to ${fmtPrice(s.avgTarget, cur)}, ${signP(s.avgUp)} above the current price`);
-      else if (s.avgUp < 0) cons.push(`<b>valuation</b>: ${where} point to ${fmtPrice(s.avgTarget, cur)}, ${signP(s.avgUp)} versus the current price — the shares already trade above what the model can justify`);
-    }
-    // il motivo dell'esclusione arriva dal motore in italiano: va tradotto
-    // esplicitamente, perché l'i18n lavora sul testo INTERO di un nodo e qui
-    // la frase è incastonata dentro una più lunga
-    const tr = txt => (window.TQ_tp ? window.TQ_tp(txt) : txt);
-    dropped.forEach(t => cons.push(`<b>${METH[t.key]}</b> ${t.mode === "manual" ? "was excluded manually" : "is not usable here"}${t.reason ? " — " + tr(t.reason) : ""}`));
-
-    // --- che cosa farebbe cambiare il giudizio: soglie vere del modello ---
-    // notch quantitativo: -10% / 0 / +20% / +35% sull'upside medio
-    const P = c.price;
-    if (isFinite(s.avgTarget)) {
-      if (s.avgUp < 0.20) triggers.push(`the average target reaching ${fmtPrice(P * 1.20, cur)} (+20% upside) would add a notch to the score`);
-      if (s.avgUp > -0.10 && s.avgUp < 0) triggers.push(`an upside falling below −10% would cost a further notch`);
-      if (s.avgUp >= 0.20 && s.avgUp <= 0.35) triggers.push(`an upside above +35% would add a second notch`);
-    }
-    if (D.liq.notch <= 0) triggers.push(`sources of cash rising to 1.40x uses over the next 12–18 months (now ${fmtX(li)}) would upgrade the liquidity block`);
-    const worstFin = D.fp.metrics.map((m, i) => ({ m, i })).filter(x => FIN_EN[x.i]).sort((a, b) => a.m.score - b.m.score)[0];
-    if (worstFin && worstFin.m.score <= 3) triggers.push(`improving <b>${FIN_EN[worstFin.i].name}</b> (currently ${worstFin.m.score}/6, the weakest of the seven financial metrics) would lift the rating matrix column`);
-    if (D.dcf && isFinite(D.dcf.fair) && D.dcf.fair < P) triggers.push(`the DCF only justifies ${fmtPrice(D.dcf.fair, cur)} at a ${fmtP(D.wacc.wacc)} WACC — a lower cost of capital or faster terminal growth is what the current price implies`);
-
-    if (!pros.length && !cons.length) return "";
-
-    const list = (arr, cls2) => arr.length
-      ? `<ul class="th-ul ${cls2}">${arr.slice(0, 5).map(x => `<li>${x}</li>`).join("")}</ul>`
-      : `<p class="th-none">Nothing material at this threshold.</p>`;
-
-    // frase di apertura: dove nasce il rating, prima dei dettagli
+    // ---------- 1. il verdetto e da dove nasce ----------
     const drivers = [];
-    if (s.liqNotch) drivers.push(`${s.liqNotch > 0 ? "+" : ""}${s.liqNotch} from liquidity`);
-    if (s.qualNotch) drivers.push(`${s.qualNotch > 0 ? "+" : ""}${fmtN(s.qualNotch, 2)} from market quality`);
-    if (s.quantNotch) drivers.push(`${s.quantNotch > 0 ? "+" : ""}${s.quantNotch} from valuation`);
-    const lead = `The rating matrix places ${c.name} at <b>${s.matrixCell}</b> (${fmtN(s.matrixScore, 2)}), crossing a business profile of ${fmtN(D.bp.media, 2)} with a financial profile of ${fmtN(D.fp.media, 2)}.` +
-      (drivers.length ? ` Notch adjustments — ${drivers.join(", ")} — take the final score to <b>${fmtN(s.finalScore, 2)}/10</b>.`
-                      : ` No notch adjustment applies, so the final score stays at <b>${fmtN(s.finalScore, 2)}/10</b>.`);
+    if (s.liqNotch) drivers.push(`${s.liqNotch > 0 ? "+" : ""}${s.liqNotch} for liquidity`);
+    if (s.qualNotch) drivers.push(`${s.qualNotch > 0 ? "+" : ""}${fmtN(s.qualNotch, 2)} for market quality`);
+    if (s.quantNotch) drivers.push(`${s.quantNotch > 0 ? "+" : ""}${s.quantNotch} for valuation`);
+    out.push({ title: "Verdict", paras: [
+      `${c.name} (${c.ticker}, ${c.exchange}) is rated <b>${s.finalLabel} — ${gEn(s.giudizio)}</b>, a final score of ${fmtN(s.finalScore, 2)} out of 10. The score starts from the rating matrix, which crosses a business profile of ${fmtN(D.bp.media, 2)} with a financial profile of ${fmtN(D.fp.media, 2)} and lands on cell <b>${s.matrixCell}</b> (${fmtN(s.matrixScore, 2)}).` +
+        (drivers.length ? ` Three notch adjustments follow — ${joinEn(drivers)} — each worth a third of a point.` : ` No notch adjustment applies.`),
+      `At ${fmtPrice(P, cur)} the shares trade ${isFinite(s.avgUp) ? `${signP(s.avgUp)} against an average target of ${fmtPrice(s.avgTarget, cur)}` : "with no computable target"}, derived from ${["none of the three", "one of the three", "two of the three", "all three"][s.targets.filter(t => t.relevant).length]} valuation methods.` +
+        (D.liq.avoid ? ` <b>The liquidity analysis flags this company as one to avoid</b>: sources of cash do not cover the commitments falling due over the next 12–18 months.` : ""),
+    ] });
+
+    // ---------- 2. profilo di business ----------
+    const bs = D.bp.scores.filter(b => BUS_EN[b.key]).map(b => ({ ...b, ratio: b.score / b.max }));
+    const bTop = bs.slice().sort((a, b) => b.ratio - a.ratio).slice(0, 3);
+    const bBot = bs.slice().sort((a, b) => a.ratio - b.ratio).slice(0, 3);
+    out.push({ title: "Business profile", paras: [
+      `Ten qualitative drivers describe how solid the business is in itself, independently of the share price. The rebalanced average is ${fmtN(D.bp.media, 2)}, which the method reads as <b>${gEn(D.bp.giudizio)}</b>.`,
+      `The strongest drivers are ${joinEn(bTop.map(b => `${BUS_EN[b.key]} (${b.score}/${b.max})`))}. The weakest are ${joinEn(bBot.map(b => `${BUS_EN[b.key]} (${b.score}/${b.max})`))} — these are where the business profile loses ground, and therefore where the rating matrix row could improve.`,
+    ] });
+
+    // ---------- 3. profilo finanziario ----------
+    const m = D.fp.metrics;
+    const rev3 = f.revenues[2], revCagr = r.cagrRev, revFwd = r.cagrRevFwd;
+    const em = r.ebitdaMargin[2], emEst = r.ebitdaMargin[5];
+    const finTop = m.map((x, i) => ({ x, i })).filter(x => FIN_EN[x.i]).sort((a, b) => b.x.score - a.x.score).slice(0, 2);
+    const finBot = m.map((x, i) => ({ x, i })).filter(x => FIN_EN[x.i]).sort((a, b) => a.x.score - b.x.score).slice(0, 2);
+    const fpParas = [
+      `Revenue over the last reported year is ${M(rev3)}, having grown at ${fmtP(revCagr)} a year over the last two, and the model's estimates imply ${fmtP(revFwd)} a year over the next three. The Ebitda margin stands at ${fmtP(em)} and is projected at ${fmtP(emEst)} by ${c.estYears[2]}; the Ebit margin is ${fmtP(r.ebitMargin[2])} and the net margin ${fmtP(r.niMargin[2])}.`,
+      `Seven quantitative metrics, each scored 0 to 6 on the model's own thresholds, average ${fmtN(D.fp.media, 2)} — <b>${gEn(D.fp.giudizio)}</b>. The strongest are ${joinEn(finTop.map(t => `${FIN_EN[t.i].name} (${t.x.score}/6)`))}; the weakest are ${joinEn(finBot.map(t => `${FIN_EN[t.i].name} (${t.x.score}/6)`))}.`,
+    ];
+    // struttura finanziaria: cassa netta o debito, con i numeri
+    if (D.fp.netCash) {
+      fpParas.push(`The company sits in a <b>net cash position</b> of ${M(-r.pfn[2])}, so leverage, cash generation on debt and debt on capital employed all score the maximum by construction. Interest coverage is ${isFinite(r.coverage[2]) ? fmtX(r.coverage[2]) : "not meaningful, financial charges being immaterial"}.`);
+    } else {
+      // la copertura degli oneri non è calcolabile quando gli oneri finanziari
+      // sono nulli o irrilevanti: dirlo, invece di stampare "n/a"
+      const cov = isFinite(r.coverage[2])
+        ? `with interest coverage at ${fmtX(r.coverage[2])}`
+        : `with financial charges too small for interest coverage to be meaningful`;
+      fpParas.push(`Net debt is ${M(r.pfn[2])}, equal to ${fmtX(r.leverage[2])} Ebitda and ${fmtP(r.pfnCin[2])} of capital employed, ${cov}. Free cash flow in the last reported year was ${M(r.fcf[2])}.`);
+    }
+    out.push({ title: "Financial profile", paras: fpParas });
+
+    // ---------- 4. liquidità ----------
+    out.push({ title: "Liquidity", paras: [
+      `Over the next 12–18 months the company can call on ${M(D.liq.totFonti)} of sources — cash on hand, expected free cash flow, undrawn committed lines and any announced disposals — against ${M(D.liq.totImpieghi)} of uses, chiefly short-term debt and announced dividends. The ratio is <b>${fmtX(D.liq.index)}</b>, which the method reads as ${gEn(D.liq.giudizio)}${D.liq.notch ? ` and which moves the rating by ${s.liqNotch > 0 ? "+" : ""}${s.liqNotch} notch${Math.abs(s.liqNotch) === 1 ? "" : "es"}` : ", leaving the rating unchanged"}.`,
+      D.liq.avoid
+        ? `Below 0.80x the method's verdict is unambiguous: the investment is to be avoided until the funding gap is closed, regardless of how attractive the valuation looks.`
+        : `The thresholds are explicit: 1.40x and above is excellent, 1.20x satisfactory, 1.10x adequate, below 0.80x means the investment should be avoided.`,
+    ] });
+
+    // ---------- 5. qualità di mercato ----------
+    const qPos = D.qual.items.filter(q => q.value > 0).length;
+    const qNeg = D.qual.items.filter(q => q.value < 0).length;
+    out.push({ title: "Market quality", paras: [
+      `Twelve questions about the stock as an investment — growth, brand durability, concentration, beta, short interest, self-funding, cash conversion, founder ownership, ROE, ESG, shareholder return and disclosure quality — sum to ${fmtN(D.qual.total, 0)}, which divided by three gives ${signP ? "" : ""}${fmtN(D.qual.notch, 2)} notches. ${qPos} answer${qPos === 1 ? "" : "s"} score${qPos === 1 ? "s" : ""} positively and ${qNeg} negatively.`,
+    ] });
+
+    // ---------- 6. valutazione ----------
+    const METH2 = { mult: "Historical multiples", peer: "Peer regression", dcf: "DCF" };
+    const tr = txt => (window.TQ_tp ? window.TQ_tp(txt) : txt);
+    const vParas = [
+      `Three independent methods are attempted. ${s.targets.map(t => {
+        const base = `<b>${METH2[t.key]}</b> ${isFinite(t.tp) ? `values the share at ${fmtPrice(t.tp, cur)} (${signP(t.up)})` : "cannot be computed"}`;
+        return base + (t.relevant ? "" : ` but is excluded — ${t.reason ? tr(t.reason) : "not applicable here"}`) + ".";
+      }).join(" ")}`,
+      isFinite(s.avgTarget)
+        ? `Averaging the methods that survive the relevance test gives ${fmtPrice(s.avgTarget, cur)}, ${signP(s.avgUp)} against the current price. On the model's scale that is worth ${s.quantNotch >= 0 ? "+" : ""}${s.quantNotch} notch${Math.abs(s.quantNotch) === 1 ? "" : "es"}: below −10% costs two, −10% to 0 costs one, 0 to +20% is neutral, +20% to +35% adds one, above +35% adds two.`
+        : `No method survives the relevance test, so no target price is published and the quantitative notch is zero.`,
+    ];
+    // DCF con intervallo di scenari, se calcolabile
+    if (Engine.dcfScenarios && isFinite(D.dcf.fair)) {
+      const sc = Engine.dcfScenarios(D);
+      if (sc.every(x => isFinite(x.fair))) {
+        const lo = Math.min(...sc.map(x => x.fair)), hi = Math.max(...sc.map(x => x.fair));
+        vParas.push(`The DCF discounts ten years of free cash flow at a WACC of ${fmtP(D.wacc.wacc)} — cost of equity ${fmtP(D.wacc.ke)} on a relevered beta of ${fmtN(D.wacc.releveredBeta, 2)}, cost of debt ${fmtP(D.wacc.kd)} — and blends a Gordon terminal value at ${fmtP(D.dcf.g, 2)} perpetual growth with an exit multiple of ${fmtX(D.dcf.exitM)}. Moving those assumptions together produces a range of ${fmtPrice(lo, cur)} in the bear case to ${fmtPrice(hi, cur)} in the bull case, against ${fmtPrice(P, cur)} today${P > hi ? " — the shares trade above even the bull case" : P < lo ? " — the shares trade below even the bear case" : ""}.`);
+      }
+    }
+    out.push({ title: "Valuation", paras: vParas });
+
+    // ---------- 7. rischi e trigger ----------
+    const risks = [];
+    const worst = m.map((x, i) => ({ x, i })).filter(x => FIN_EN[x.i]).sort((a, b) => a.x.score - b.x.score)[0];
+    if (worst && worst.x.score <= 3) risks.push(`${FIN_EN[worst.i].name} is the weakest of the seven financial metrics at ${worst.x.score}/6; lifting it is what would move the rating matrix column`);
+    if (D.liq.notch <= 0) risks.push(`liquidity cover of ${fmtX(D.liq.index)} would need to reach 1.40x to earn a positive notch`);
+    if (isFinite(s.avgUp) && s.avgUp < 0.20) risks.push(`the average target would need to reach ${fmtPrice(P * 1.20, cur)} — a +20% upside — for the valuation notch to turn positive`);
+    if (isFinite(s.avgUp) && s.avgUp >= 0.20 && s.avgUp <= 0.35) risks.push(`an upside above +35% would add a second valuation notch`);
+    const bWorst = bBot[0];
+    if (bWorst) risks.push(`on the business side ${BUS_EN[bWorst.key]} scores ${bWorst.score}/${bWorst.max}, the lowest of the ten drivers`);
+    if (isFinite(D.dcf.fair) && D.dcf.fair < P) risks.push(`the DCF alone justifies only ${fmtPrice(D.dcf.fair, cur)}: the current price embeds either a lower cost of capital or faster terminal growth than the model assumes`);
+    // elenco puntato: incatenare cinque clausole in un periodo unico
+    // produceva frasi illeggibili
+    out.push({ title: "What would change the verdict", paras: [
+      risks.length
+        ? `The rating is not a static judgement — these are the levers that would move it.<ul class="rep-ul">${
+            risks.map(x => `<li>${x.charAt(0).toUpperCase() + x.slice(1)}.</li>`).join("")}</ul>`
+        : `No single driver dominates the current score.`,
+      `Every figure above is recomputed each morning from the source data. The estimates are the model's own extrapolation, not analyst consensus, and the qualitative drivers use declared heuristics where the underlying input is not machine-readable.`,
+    ] });
+
+    return out;
+  }
+
+  // ============================================================
+  // Report completo (PDF)
+  // ------------------------------------------------------------
+  // Copertina + narrativa + TUTTE E UNDICI le sezioni, generate
+  // dalle STESSE funzioni che disegnano il sito: il report non può
+  // divergere dalla scheda, perché è la scheda. Il PDF vero lo
+  // produce il browser (Stampa → Salva come PDF): niente librerie
+  // da 500 KB e nessuna rasterizzazione, quindi testo e grafici
+  // restano vettoriali e selezionabili.
+  // ============================================================
+  const REPORT_SECTIONS = [
+    ["Summary", secSintesi], ["Restated financials", secRiclassifiche],
+    ["Business profile", secBusiness], ["Financial profile", secFinanziario],
+    ["Rating matrix", secRating], ["Liquidity", secLiquidita],
+    ["Qualitative market profile", secQualitativo], ["Historical multiples", secMultipli],
+    ["Peer analysis", secPeer], ["WACC", secWacc], ["DCF", secDcf],
+  ];
+
+  function buildReport(D) {
+    const c = D.company, s = D.synth, cur = c.currency;
+    const key = c._key || c.ticker;
+    const today = new Date().toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" });
+    const gen = window.TQ_DATA && window.TQ_DATA.generatedAt ? new Date(window.TQ_DATA.generatedAt) : null;
+    const source = (window.TQ_DATA && window.TQ_DATA.source) || "Yahoo Finance";
+    const tone = (window.TQ_LOGOS || {})[key];
+    const logo = tone
+      ? `<div class="rep-logo logo-tile tone-${tone}"><img src="assets/logos/${encodeURIComponent(key)}.png" alt=""></div>`
+      : `<div class="rep-logo" style="background:linear-gradient(135deg,${c.color1},${c.color2})">${c.ticker[0]}</div>`;
+
+    const narr = narrative(D).map(n => `
+      <section class="rep-narr-sec">
+        <h3>${n.title}</h3>
+        ${n.paras.filter(Boolean).map(p => `<p>${p}</p>`).join("")}
+      </section>`).join("");
+
+    const body = REPORT_SECTIONS.map(([title, fn], i) => {
+      let html = "";
+      try { html = fn(D); } catch (e) { html = `<p class="rep-fail">This section could not be generated.</p>`; }
+      return `<section class="rep-sec"><h2 class="rep-h2"><span class="rep-num">${String(i + 1).padStart(2, "0")}</span>${title}</h2>${html}</section>`;
+    }).join("");
 
     return `
-      <div class="card th-card">
-        <h3>Investment thesis</h3>
-        <div class="card-sub">Written from the model's own scores — every claim below is checked in the sections that follow</div>
-        <p class="th-lead">${lead}</p>
-        <div class="th-grid">
-          <div><span class="pb-lab pb-lab-pos">What supports it</span>${list(pros, "th-pos")}</div>
-          <div><span class="pb-lab pb-lab-neg">What argues against it</span>${list(cons, "th-neg")}</div>
-        </div>
-        ${triggers.length ? `<div class="th-trig"><span class="pb-lab">What would change the verdict</span>
-          <ul class="th-ul">${triggers.slice(0, 4).map(t => `<li>${t}</li>`).join("")}</ul></div>` : ""}
-      </div>`;
+      <article class="rep">
+        <header class="rep-cover">
+          <div class="rep-brand">Aequm · Fundamental analysis and equity valuation</div>
+          <div class="rep-id">
+            ${logo}
+            <div>
+              <h1>${c.name}</h1>
+              <div class="rep-meta">${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}</div>
+            </div>
+          </div>
+          <div class="rep-verdict">
+            <div class="rep-score">${s.finalLabel}</div>
+            <div>
+              <div class="rep-jud">${s.giudizio}</div>
+              <div class="rep-sub">Overall score ${fmtN(s.finalScore, 2)} / 10</div>
+            </div>
+          </div>
+          <div class="rep-kpis">
+            <div><span>Current price</span><b>${fmtPrice(c.price, cur)}</b></div>
+            <div><span>Average target</span><b>${fmtPrice(s.avgTarget, cur)}</b></div>
+            <div><span>Upside / downside</span><b class="${cls(s.avgUp)}">${signP(s.avgUp)}</b></div>
+            <div><span>WACC</span><b>${fmtP(D.wacc.wacc)}</b></div>
+          </div>
+          <div class="rep-dates">Report generated on ${today} · market and financial data from ${source}${gen ? `, last updated ${gen.toLocaleDateString(LOC())}` : ""} · values in millions of ${cur}</div>
+        </header>
+
+        <section class="rep-narrative">
+          <h2 class="rep-h2"><span class="rep-num">—</span>Investment case</h2>
+          ${narr}
+        </section>
+
+        ${body}
+
+        <footer class="rep-foot">
+          <p><b>Method.</b> Every figure in this report is computed by a rules-based model from public data: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, and liquidity, market quality and valuation adjust the result in notches. The three valuation methods — historical multiples, peer regression and discounted cash flow — are each subjected to a relevance test, and those that fail it are excluded and shown as such.</p>
+          <p><b>Limitations.</b> Forecast years are the model's own extrapolation, not analyst consensus. Financial statements are as currently reported, not point-in-time. Peer groups are built within the covered universe. Where an input required by the method is not machine-readable, a declared approximation or a neutral value is used.</p>
+          <p class="rep-disc"><b>This document is not investment advice</b>, nor a solicitation to buy or sell any security. It is the automated output of a valuation model, produced for research and educational purposes. Figures may contain errors and are provided without warranty. Anyone acting on this material does so at their own risk.</p>
+          <p class="rep-cite">Aequm · ${c.name} (${c.ticker}) · ${today}</p>
+        </footer>
+      </article>`;
+  }
+
+  // Il pulsante costruisce il report, lascia un istante all'i18n (che
+  // traduce via MutationObserver) e apre la stampa. Alla chiusura del
+  // dialogo il report viene smontato: non deve pesare sulla pagina.
+  let printing = false;
+  function downloadReport() {
+    if (!current || printing) return;
+    printing = true;
+    const rep = $("#report");
+    const btn = $("#coPdf");
+    if (btn) btn.classList.add("busy");
+    rep.innerHTML = buildReport(current);
+    document.body.classList.add("printing");
+    setTimeout(() => {
+      window.print();
+      document.body.classList.remove("printing");
+      rep.innerHTML = "";
+      if (btn) btn.classList.remove("busy");
+      printing = false;
+    }, 120);
   }
 
   function secSintesi(D) {
@@ -1275,7 +1440,6 @@
           </div>
         </div>
       </div>
-      ${thesisCard(D)}
       <div class="card">
         <h3>Valutazione di mercato — prospetto di sintesi</h3>
         <div class="card-sub">Media dei tre metodi di valutazione (dati in milioni di ${cur})</div>

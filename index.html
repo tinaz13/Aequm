@@ -288,6 +288,10 @@
         <div class="co-meta" id="coMeta">—</div>
       </div>
       <div class="co-actions">
+        <button class="pdf-btn" id="coPdf" title="Download the full research report as PDF">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>PDF report</span>
+        </button>
         <button class="watch-btn" id="coWatch" aria-label="Add to watchlist">☆</button>
       </div>
     </div>
@@ -311,6 +315,9 @@
   </div>
 
   <div id="sections"></div>
+
+  <!-- report completo: costruito su richiesta, visibile solo in stampa -->
+  <div id="report" aria-hidden="true"></div>
 
   <footer class="footer">
     <p>Aequm · Fundamental analysis and equity valuation model · Not investment advice.</p>
