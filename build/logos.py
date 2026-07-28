@@ -29,6 +29,8 @@ import urllib.error
 import urllib.request
 import zlib
 
+import wikilogos
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DATA = os.path.join(ROOT, "data", "companies.json")
@@ -285,16 +287,18 @@ def _lighten_for_dark_bg(px):
     if trasparenti < len(px) * 0.15:
         return "nessuna"
 
-    if mx >= 95:
-        return "nessuna"                               # già visibile sul nero
-    if sat < 45:
-        # monocromatico: si inverte, il nero diventa bianco (l'alfa resta)
+    if mx >= 150:
+        return "nessuna"                               # già ben leggibile sul nero
+    if mx < 30:
+        # nero pieno: moltiplicare non schiarirebbe nulla (0 x k = 0), si inverte
         for i, p in enumerate(px):
             if p[3] > 0:
                 px[i] = (255 - p[0], 255 - p[1], 255 - p[2], p[3])
         return "invertito"
-    # colorato ma cupo: si alza la luminosità mantenendo la tinta
-    k = 115.0 / max(mx, 1.0)
+    # tutto il resto (grigi medi e colori cupi) si schiarisce mantenendo la
+    # tinta: invertire un grigio medio lo lascerebbe altrettanto spento, e
+    # invertire un colore ne cambierebbe la tinta (il blu diventerebbe giallo)
+    k = 175.0 / max(mx, 1.0)
     for i, p in enumerate(px):
         if p[3] > 0:
             px[i] = (min(255, int(p[0] * k)), min(255, int(p[1] * k)), min(255, int(p[2] * k)), p[3])
@@ -370,14 +374,108 @@ def write_manifest():
     return tones
 
 
+
+# ----------------------------------------------------------------------
+# Scelta della fonte migliore per ogni logo
+# ----------------------------------------------------------------------
+def qualita(path):
+    """Quanto un logo è adatto al fondo nero. -1 se inutilizzabile.
+
+    Conta soprattutto che sia un marchio RITAGLIATO (molta trasparenza) e non
+    un riquadro con lo sfondo cotto dentro l'immagine, e che si veda sul nero.
+    """
+    try:
+        px = _png_pixels(path)
+    except Exception:
+        return -1
+    if not px:
+        return -1
+    vis = [p for p in px if p[3] > 40]
+    if not vis:
+        return -1
+    trasp = (len(px) - len(vis)) / len(px)
+    _, _, mx = _visible_stats(px)
+    punti = 0.0
+    punti += min(trasp, 0.85) * 10          # trasparenza: il fattore decisivo
+    if mx >= 95:
+        punti += 3                          # visibile sul fondo scuro
+    if trasp < 0.05:
+        punti -= 4                          # immagine piena: quasi certo un riquadro
+    # Proporzione: il sito mostra i loghi in un riquadro QUADRATO da 44px, dove
+    # un wordmark lungo (Colgate-Palmolive: 960x128) si riduce a una striscia
+    # alta 6 pixel, illeggibile. Si penalizzano le forme molto allungate, così
+    # a parità di qualità vince la versione compatta.
+    try:
+        w, h = _png_size(path)
+        rapporto = max(w, h) / max(min(w, h), 1)
+        if rapporto > 3:
+            punti -= min((rapporto - 3) * 1.5, 7)
+    except Exception:
+        pass
+    return punti
+
+
+def aggiorna_da_wikidata(tickers, nomi, force=False, larghezza=512):
+    """Sostituisce i loghi con quelli ufficiali di Wikidata quando sono migliori."""
+    w = wikilogos.Wiki()
+    esiti = {"wikidata": [], "tenuto_fmp": [], "senza_wikidata": [], "errore": []}
+    for i, t in enumerate(tickers, 1):
+        dest = os.path.join(LOGO_DIR, t + ".png")
+        attuale = qualita(dest) if os.path.exists(dest) else -1
+        try:
+            f, qid = w.trova(t, nomi.get(t, t))
+            if not f:
+                esiti["senza_wikidata"].append(t)
+                continue
+            blob = w.scarica(f, larghezza)
+            if not blob or len(blob) < MIN_BYTES:
+                esiti["errore"].append(t)
+                continue
+            tmp = dest + ".wiki"
+            open(tmp, "wb").write(blob)
+            prepare_for_dark(tmp)
+            nuovo = qualita(tmp)
+            if nuovo > attuale:
+                os.replace(tmp, dest)
+                esiti["wikidata"].append(t)
+            else:
+                os.remove(tmp)
+                esiti["tenuto_fmp"].append(t)
+        except Exception:
+            esiti["errore"].append(t)
+        if i % 25 == 0:
+            w.salva_cache()
+            print(f"   … {i}/{len(tickers)}")
+    w.salva_cache()
+    return esiti
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="riscarica anche i loghi già presenti")
     ap.add_argument("--tickers", nargs="*", help="scarica solo questi ticker")
     ap.add_argument("--sleep", type=float, default=0.15, help="pausa tra una richiesta e l'altra")
+    ap.add_argument("--wikidata", action="store_true",
+                    help="prende i loghi ufficiali da Wikidata/Commons quando sono migliori")
     ap.add_argument("--reprocess", action="store_true",
                     help="rielabora per il fondo nero i loghi già presenti (non scarica)")
     args = ap.parse_args()
+
+    if args.wikidata:
+        with open(DATA) as fh:
+            raw = json.load(fh)
+        companies = raw.get("companies", raw)
+        nomi = {t: c.get("name", t) for t, c in companies.items()}
+        tickers = args.tickers if args.tickers else sorted(companies.keys())
+        print(f"Loghi ufficiali da Wikidata per {len(tickers)} società…")
+        e = aggiorna_da_wikidata(tickers, nomi, force=args.force)
+        print(f"  sostituiti con Wikidata : {len(e['wikidata'])}")
+        print(f"  tenuto quello esistente : {len(e['tenuto_fmp'])}")
+        print(f"  senza logo su Wikidata  : {len(e['senza_wikidata'])} {e['senza_wikidata'][:12]}")
+        print(f"  errori                  : {len(e['errore'])} {e['errore'][:12]}")
+        tones = write_manifest()
+        print(f"js/logos-data.js aggiornato ({len(tones)} loghi)")
+        return
 
     if args.reprocess:
         conta = {}
