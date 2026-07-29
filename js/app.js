@@ -749,11 +749,11 @@
 
   // ---- Reveal on scroll (home): le sezioni si svelano scendendo ----
   (function () {
-    const els = [...document.querySelectorAll("#landing .home-intro, #landing .step-card, #landing .home-sec-head, #landing .an-row, #landing .home-verdict")];
+    const els = [...document.querySelectorAll("#landing .home-intro, #landing .home-sec-head, #landing .an-step, #landing .cov, #landing .home-verdict, #landing .home-cta")];
     if (!els.length) return;
     els.forEach(el => el.classList.add("reveal"));
-    // gli step della prima fila entrano scaglionati
-    document.querySelectorAll("#landing .home-steps .step-card").forEach((el, i) => { el.style.transitionDelay = (i * 80) + "ms"; });
+    // le celle della griglia di copertura entrano scaglionate per riga
+    document.querySelectorAll("#landing .cov").forEach((el, i) => { el.style.transitionDelay = ((i % 4) * 60) + "ms"; });
     const pending = new Set(els);
     const settle = el => {                    // a reveal finito si torna alle transizioni normali (hover)
       el.classList.remove("reveal", "in");
