@@ -624,6 +624,8 @@
       { cells: ["Discretionary qualitative drivers", "Analyst judgement", "heuristics on the data, or a neutral score"] },
       { cells: ["Main division weight, seasonality", "Segment reporting", "neutral value (4–5)"] },
       { cells: ["Committed lines, announced M&A and dividends", "Company press releases", "30% of cash; year-1 expected dividends"] },
+      { cells: ["Peer regression target multiple", "The fitted line, read at the company's growth", "the same line, but held inside the multiple range actually observed among the peers"] },
+      { cells: ["Terminal reinvestment rate", "Perpetual growth divided by terminal ROE", "the same ratio, capped between 0% and 75%"] },
     ]);
 
     box.innerHTML = `
@@ -663,7 +665,7 @@
           <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them. The fitted multiple is also held inside the range actually observed among the peers: extrapolating the line past the sample is where a regression starts producing negative or nonsensical values.</li>
           <li><b>A method that disagrees is dropped, not averaged.</b> With three methods, any target more than 75% away from the median is excluded. With two, the DCF is the reference — it is the absolute method, while multiples and peers depend on comparisons that break more easily — and a relative method more than three times away from it is dropped. If what survives is worth more than three times the market price, or less than a third of it, the valuation is declared unreliable rather than published.</li>
           <li><b>The DCF is dropped when its two terminal values disagree</b> by more than a factor of three. Gordon growth and an exit multiple should bracket the same number from two sides; when they do not, their average is a midpoint between two unrelated figures.</li>
-          <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks.</li>
+          <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks. For banks in particular the DCF still produces a number — deposits are not operating debt, so the enterprise-to-equity bridge is not meaningful — and it should be read as the weakest of the three methods rather than as a fair value.</li>
           <li><b>Currency.</b> Statements are converted where needed, but returns and target prices are expressed in the listing currency, with no FX hedging assumption.</li>
           <li><b>No dividends in the returns.</b> The track record measures price calls, not total return.</li>
           <li><b>Coverage is ${Object.keys(COMPANIES).length} companies</b>, mostly US large caps plus European blue chips: results do not generalise to small caps or emerging markets.</li>
