@@ -337,10 +337,19 @@ const Engine = (() => {
       // usa la media dei multipli dei peer (o il multiplo storico della società)
       if (xs.length < 2 || new Set(xs).size < 2) {
         const m = ys.length ? avg(ys) : fallbackMult;
-        return { slope: 0, intercept: m, targetMult: m, cagr };
+        return { slope: 0, intercept: m, targetMult: m, cagr, clamped: false };
       }
       const { slope, intercept } = slopeIntercept(ys, xs);
-      return { slope, intercept, targetMult: slope * cagr + intercept, cagr };
+      const raw = slope * cagr + intercept;
+      // La retta vale DENTRO la nuvola dei peer, non fuori: se la crescita
+      // attesa della società cade oltre l'intervallo osservato, prolungare la
+      // retta produce multipli negativi o assurdi (e con essi target price da
+      // pochi centesimi o multipli del prezzo). Si riporta quindi il multiplo
+      // dentro il minimo e il massimo effettivamente osservati fra i peer:
+      // è l'estrapolazione, non la regressione, il punto debole del metodo.
+      const lo = Math.min(...ys), hi = Math.max(...ys);
+      const targetMult = Math.min(Math.max(raw, lo), hi);
+      return { slope, intercept, targetMult, rawMult: raw, cagr, clamped: targetMult !== raw, lo, hi };
     };
     const regRev    = mkReg("revCagr", "evRev", coCagr.rev, c.mult5.ltmEvRev);
     const regEbitda = mkReg("ebitdaCagr", "evEbitda", coCagr.ebitda, c.mult5.ltmEvEbitda);
@@ -436,7 +445,14 @@ const Engine = (() => {
     const g = d.g;
     const nopatTV = nopat[Y - 1] * (1 + g);
     const terminalROE = netIncome[Y - 1] / equityPath[Y - 1];
-    const reinvestment = g / terminalROE;
+    // Tasso di reinvestimento = g / ROE terminale: quanto dell'utile va
+    // rimesso nell'azienda per sostenere la crescita perpetua. La formula
+    // esplode quando il ROE terminale è piccolo o negativo — con ROE 1% e
+    // g 2% chiederebbe di reinvestire il 200% dell'utile, azzerando o
+    // rendendo negativo il flusso terminale. Si tiene entro [0, 75%]:
+    // oltre, l'ipotesi di crescita perpetua non sta in piedi comunque.
+    const reinvRaw = g / terminalROE;
+    const reinvestment = isNum(reinvRaw) ? Math.min(Math.max(reinvRaw, 0), 0.75) : 0.75;
     const terminalFCFF = nopatTV * (1 - reinvestment);
     const tvGordon = terminalFCFF / (wacc - g);
     const pvTvGordon = tvGordon / Math.pow(1 + wacc, 11);
@@ -464,6 +480,13 @@ const Engine = (() => {
 
     const fair = avg([fairGordon, fairExit]);
     const P = c.price;
+    // Quanto le due gambe terminali (Gordon e multiplo di uscita) dicono
+    // cose diverse. Dovrebbero inquadrare lo stesso valore da due lati: se
+    // divergono di più di tre volte, la loro media non è una stima, è il
+    // punto di mezzo fra due numeri scollegati — e il DCF va dichiarato
+    // inattendibile invece che esposto come se fosse un fair value.
+    const terminalSpread = (fairGordon > 0 && fairExit > 0)
+      ? Math.max(fairGordon, fairExit) / Math.min(fairGordon, fairExit) : NaN;
 
     // --- Sensitivity Gordon: WACC ±1% × g ±0.5% ---
     const priceAt = (wq, gq) => {
@@ -485,7 +508,7 @@ const Engine = (() => {
       dcfValue, g, nopatTV, terminalROE, reinvestment, terminalFCFF,
       tvGordon, pvTvGordon, evGordon, eqGordon, fairGordon, upGordon: fairGordon / P - 1,
       exitM, pvTvExit, evExit, eqExit, fairExit, upExit: fairExit / P - 1,
-      bridge, fair, upside: fair / P - 1,
+      bridge, fair, upside: fair / P - 1, terminalSpread,
       wRange, gRange, mRange, sensGordon, sensExit,
     };
   }
@@ -542,6 +565,8 @@ const Engine = (() => {
     if (out.peer.ok && (!isNum(peer.target) || peer.target <= 0))
       out.peer = { ok: false, hard: true, reason: "target non calcolabile (la PFN supera l'EV implicito dai peer)" };
     if (!isNum(dcf.fair) || dcf.fair <= 0) out.dcf = { ok: false, hard: true, reason: "DCF non calcolabile con le ipotesi correnti" };
+    else if (isNum(dcf.terminalSpread) && dcf.terminalSpread > 3)
+      out.dcf = { ok: false, reason: "le due stime del valore terminale divergono di " + xfmt(dcf.terminalSpread) + ": la loro media non è significativa" };
 
     // Enterprise value negativo: la posizione finanziaria netta supera la
     // capitalizzazione (tipico di banche e assicurazioni, dove le passività
@@ -562,6 +587,20 @@ const Engine = (() => {
       const med = sorted[1];
       for (const [k, v] of vals) {
         if (Math.abs(v / med - 1) > 0.75) out[k] = { ok: false, reason: "target fuori scala rispetto agli altri metodi (>±75% dalla mediana)" };
+      }
+    } else if (vals.length === 2 && isNum(dcf.fair) && dcf.fair > 0 && out.dcf.ok) {
+      // Con due soli metodi non c'è una mediana su cui incrociare, e prima si
+      // finiva per mediare valori distanti anche dieci volte fra loro (che non
+      // è una valutazione, è una media di due numeri scollegati). Qui il DCF
+      // fa da riferimento: è il metodo ASSOLUTO, mentre multipli e peer
+      // dipendono da confronti che si rompono più facilmente (peer sbagliati,
+      // multipli storici non più rappresentativi). Se il metodo relativo dista
+      // più di tre volte dal DCF, a cedere è il relativo.
+      for (const [k, v] of vals) {
+        if (k === "dcf") continue;
+        const r = v / dcf.fair;
+        if (r > 3 || r < 1 / 3)
+          out[k] = { ok: false, reason: "incoerente con il DCF (" + (r > 1 ? xfmt(r) : xfmt(1 / r) + " sotto") + "): con due soli metodi non è mediabile" };
       }
     }
     // Salvaguardia: almeno un metodo dovrebbe restare — ma solo riabilitando
@@ -584,9 +623,16 @@ const Engine = (() => {
       .filter(([k, v]) => out[k].ok && isNum(v) && v > 0);
     if (validi.length > 0 && validi.length < 3 && c.price > 0) {
       const medio = validi.reduce((a, [, v]) => a + v, 0) / validi.length;
-      if (medio / c.price > 3) {
+      // Il controllo era solo verso l'alto: un target dieci volte il prezzo
+      // veniva bloccato, uno pari a un ventesimo passava. Ma un titolo che
+      // varrebbe il 5% di quel che costa non è un'occasione al contrario: è
+      // il modello che si è rotto, quasi sempre su bilanci in cui la PFN non
+      // è debito operativo (banche, assicurazioni, captive finance).
+      const fuoriScala = medio / c.price > 3 || medio / c.price < 1 / 3;
+      if (fuoriScala) {
+        const verso = medio / c.price > 3 ? "supera di oltre tre volte" : "vale meno di un terzo del";
         for (const [k] of validi)
-          out[k] = { ok: false, hard: true, reason: "valutazione non attendibile: il target supera di oltre tre volte il prezzo di mercato con meno di tre metodi a confronto" };
+          out[k] = { ok: false, hard: true, reason: "valutazione non attendibile: il target " + verso + " prezzo di mercato con meno di tre metodi a confronto" };
       }
     }
     return out;

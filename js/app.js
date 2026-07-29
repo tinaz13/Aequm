@@ -631,6 +631,14 @@
         <h3>What this model is</h3>
         <div class="card-sub">And, just as importantly, what it is not</div>
         <p class="me-p">Aequm reproduces, step by step, a standard fundamental analysis and equity valuation process: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, liquidity and market quality adjust that rating in notches, and three independent valuation methods — historical multiples, peer regression and DCF — produce three target prices whose average drives the final verdict on a 0–10 scale.</p>
+        <p class="me-p">Where the methods contradict each other badly enough that averaging them would be meaningless, the model says so instead of publishing a number: ${(() => {
+          let bad = 0, tot = 0;
+          for (const t of Object.keys(COMPANIES)) {
+            tot++;
+            try { if (!isFinite(Engine.computeAll(COMPANIES[t], {}).synth.avgTarget)) bad++; } catch (e) { bad++; }
+          }
+          return `${bad} of the ${tot} companies currently carry no target price for that reason`;
+        })()}.</p>
         <p class="me-p">It is a <b>rules-based model, not a recommendation</b>. Every number below comes from a published formula applied to public data. Where the method calls for an input that is not machine-readable, an approximation is used — and every one of them is listed on this page rather than buried in the code.</p>
       </div>
 
@@ -652,7 +660,9 @@
         <ul class="tr-meth">
           <li><b>Estimates are mechanical.</b> The three forecast years are extrapolated from the model's own assumptions, not from analyst consensus. For companies at a turning point they will be wrong.</li>
           <li><b>Financials are as currently reported.</b> Restatements and reclassifications are not point-in-time, so historical multiples can differ from what was observable at the time.</li>
-          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them.</li>
+          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them. The fitted multiple is also held inside the range actually observed among the peers: extrapolating the line past the sample is where a regression starts producing negative or nonsensical values.</li>
+          <li><b>A method that disagrees is dropped, not averaged.</b> With three methods, any target more than 75% away from the median is excluded. With two, the DCF is the reference — it is the absolute method, while multiples and peers depend on comparisons that break more easily — and a relative method more than three times away from it is dropped. If what survives is worth more than three times the market price, or less than a third of it, the valuation is declared unreliable rather than published.</li>
+          <li><b>The DCF is dropped when its two terminal values disagree</b> by more than a factor of three. Gordon growth and an exit multiple should bracket the same number from two sides; when they do not, their average is a midpoint between two unrelated figures.</li>
           <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks.</li>
           <li><b>Currency.</b> Statements are converted where needed, but returns and target prices are expressed in the listing currency, with no FX hedging assumption.</li>
           <li><b>No dividends in the returns.</b> The track record measures price calls, not total return.</li>

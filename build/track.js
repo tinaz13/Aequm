@@ -57,6 +57,15 @@ function loadEngine() {
 
 const num = (v, d) => (typeof v === "number" && isFinite(v) ? Number(v.toFixed(d)) : null);
 
+// Impronta del motore: se le formule cambiano, le istantanee prima e dopo
+// non sono più confrontabili fra loro. Registrarla rende la cosa visibile
+// invece che silenziosa — un track record che mescola due modelli diversi
+// non misura niente.
+function engineFingerprint() {
+  const src = ENGINE_SRC.map(f => fs.readFileSync(f, "utf8")).join("");
+  return require("crypto").createHash("sha256").update(src).digest("hex").slice(0, 12);
+}
+
 function main() {
   const args = process.argv.slice(2);
   const dry = args.includes("--dry-run");
@@ -102,8 +111,17 @@ function main() {
   for (const [t, c] of Object.entries(companies)) if (c.currency) track.currency[t] = c.currency;
 
   // idempotente: rilanciarlo nello stesso giorno sostituisce l'istantanea
+  const model = engineFingerprint();
+  const prevModel = track.snapshots.length
+    ? track.snapshots[track.snapshots.length - 1].m : model;
+  if (prevModel && prevModel !== model) {
+    console.log(`⚠  Il motore è cambiato (${prevModel} → ${model}).`);
+    console.log("   Le istantanee precedenti restano, ma sono state calcolate con");
+    console.log("   formule diverse: per un track record pulito conviene ripartire");
+    console.log("   da zero (rimuovi data/track.json) invece di mescolare i modelli.");
+  }
   const i = track.snapshots.findIndex(s => s.d === today);
-  const snap = { d: today, rows };
+  const snap = { d: today, m: model, rows };
   if (i >= 0) track.snapshots[i] = snap; else track.snapshots.push(snap);
   track.snapshots.sort((a, b) => a.d.localeCompare(b.d));
   track.startedAt = track.snapshots[0].d;

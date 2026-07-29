@@ -325,6 +325,8 @@
     "valutazione non attendibile: il target supera di oltre tre volte il prezzo di mercato con meno di tre metodi a confronto":
       "valuation not reliable: the target exceeds three times the market price with fewer than three methods to cross-check",
     "target fuori scala rispetto agli altri metodi (>±75% dalla mediana)": "target out of range vs the other methods (>±75% from the median)",
+    "valutazione non attendibile: il target vale meno di un terzo del prezzo di mercato con meno di tre metodi a confronto":
+      "valuation not reliable: the target is worth less than a third of the market price with fewer than three methods to cross-check",
     "Target price con metodo dei multipli storici": "Target price with the historical multiples method",
     "Target price con peer analysis": "Target price with peer analysis",
     "Fair value con metodo del DCF": "Fair value with the DCF method",
@@ -633,6 +635,13 @@
     [/^growth stock \(CAGR atteso (.+?)%\): i multipli storici sono fuorvianti$/,
       function (m, a) { return "growth stock (expected CAGR " + a + "%): historical multiples are misleading"; }],
     [/^comparabili insufficienti \((\d+) peer\)$/, function (m, a) { return "insufficient comparables (" + a + " peers)"; }],
+    // motivi di esclusione introdotti coi controlli di coerenza fra metodi
+    [/^le due stime del valore terminale divergono di (.+?): la loro media non è significativa$/,
+      function (m, a) { return "the two terminal value estimates differ by " + a + ": their average is not meaningful"; }],
+    [/^incoerente con il DCF \((.+?) sotto\): con due soli metodi non è mediabile$/,
+      function (m, a) { return "inconsistent with the DCF (" + a + " below it): with only two methods it cannot be averaged"; }],
+    [/^incoerente con il DCF \((.+?)\): con due soli metodi non è mediabile$/,
+      function (m, a) { return "inconsistent with the DCF (" + a + " above it): with only two methods it cannot be averaged"; }],
     [/^de-rating strutturale: (.+?) corrente (.+?) vs media storica (.+?) — mean reversion fuorviante$/,
       function (m, a, b, c) { return "structural de-rating: current " + a + " " + b + " vs historical average " + c + " — mean reversion misleading"; }],
     [/^de-rating specifico: EV\/Ebitda corrente (.+?) vs (.+?) implicito dalla retta dei peer — confronto fuorviante$/,

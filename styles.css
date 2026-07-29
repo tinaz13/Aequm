@@ -250,29 +250,47 @@ button { font-family: inherit; cursor: pointer; }
 .step-card p { margin-top: 6px; font-size: 14.5px; color: var(--text-2); line-height: 1.5; }
 
 /* 11 analisi: righe alternate testo/visual (stile Apple feature) */
-/* Le undici analisi si impilano scorrendo (js/scroll-stack.js).
-   Tre conseguenze sullo stile, tutte necessarie perché l'effetto regga:
-   - il fondo dev'essere OPACO, altrimenti si vedono in trasparenza le
-     schede sottostanti e la pila diventa illeggibile;
-   - niente transform né transition sull'hover: il transform è scritto
-     a ogni frame dal JS, e una transizione lo farebbe strascicare;
-   - niente gap quando la pila è attiva: la distanza la impone il modulo
-     via margin-bottom, per poterla usare anche nei calcoli.
-   Senza JS, su schermo stretto o con "riduci movimento" la classe
-   .stack-on non viene messa e resta un normale elenco di schede. */
-.an-list { display: flex; flex-direction: column; gap: 18px; max-width: 940px; margin: 0 auto; }
-.an-list.stack-on { gap: 0; }
-.an-row {
-  position: relative; overflow: hidden;
-  display: flex; align-items: center; gap: 48px;
-  min-height: 250px;
-  padding: 38px 44px;
-  background: linear-gradient(180deg, #131316 0%, #0c0c0f 100%);
-  border: 1px solid var(--border); border-radius: 26px;
-  box-shadow: 0 26px 60px -22px rgba(0,0,0,0.85);
-  transition: border-color .22s;
+/* Le undici analisi come sequenza continua invece che come schede
+   impilate: una linea verticale le tiene insieme e ogni passo entra
+   scorrendo. Si legge come un percorso — che è quello che il metodo è —
+   e non spezza la pagina in blocchi. */
+.an-flow {
+  list-style: none; margin: 0 auto; padding: 4px 0 0; max-width: 900px;
+  position: relative;
 }
-.an-row:hover { border-color: rgba(10,132,255,0.32); }
+/* la linea: sfuma alle estremità, così non taglia di netto */
+.an-flow::before {
+  content: ""; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 1px;
+  background: linear-gradient(180deg, transparent, var(--border-strong) 8%, var(--border-strong) 92%, transparent);
+}
+.an-step { position: relative; display: flex; gap: 26px; padding: 0 0 34px; }
+.an-step:last-child { padding-bottom: 0; }
+.as-dot {
+  position: relative; z-index: 1; flex: 0 0 43px; height: 43px;
+  display: grid; place-items: center; border-radius: 14px;
+  color: var(--blue); background: var(--bg-elev);
+  border: 1px solid rgba(10,132,255,0.22);
+  transition: border-color .3s, box-shadow .3s, color .3s;
+}
+.as-dot svg { width: 21px; height: 21px; }
+.an-step:hover .as-dot {
+  border-color: rgba(10,132,255,0.55);
+  box-shadow: 0 0 0 5px rgba(10,132,255,0.07);
+}
+.as-body { flex: 1; min-width: 0; padding-top: 2px; }
+.as-num {
+  display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
+  color: var(--text-3); margin-bottom: 5px;
+}
+.as-body h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.as-body p { margin-top: 7px; font-size: 14.5px; line-height: 1.62; color: var(--text-2); max-width: 62ch; }
+@media (max-width: 640px) {
+  .an-flow::before { left: 17px; }
+  .an-step { gap: 18px; padding-bottom: 28px; }
+  .as-dot { flex-basis: 35px; height: 35px; border-radius: 11px; }
+  .as-dot svg { width: 17px; height: 17px; }
+}
+
 /* griglia di copertura: molte celle piccole, per far vedere l'ampiezza
    del modello in un colpo d'occhio invece che descriverla */
 .cov-grid {
@@ -299,39 +317,73 @@ button { font-family: inherit; cursor: pointer; }
 }
 .home-cta .hero-cta { margin-top: 32px; }
 
-/* runway finale: dà alla pila lo spazio per sganciarsi prima della
-   sezione successiva. Senza impilamento è solo spazio sprecato */
-.scroll-stack-end { display: none; }
-.stack-on .scroll-stack-end { display: block; width: 100%; height: 48vh; pointer-events: none; }
-.an-text { flex: 1; min-width: 0; }
-.an-num {
-  display: block; margin-bottom: 10px;
-  font-size: 13px; font-weight: 800; letter-spacing: 0.18em;
-  background: linear-gradient(100deg, var(--blue), var(--indigo));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+/* Le undici analisi come sequenza continua invece che come schede
+   impilate: una linea verticale le tiene insieme e ogni passo entra
+   scorrendo. Si legge come un percorso — che è quello che il metodo è —
+   e non spezza la pagina in blocchi. */
+.an-flow {
+  list-style: none; margin: 0 auto; padding: 4px 0 0; max-width: 900px;
+  position: relative;
 }
-.an-text h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
-.an-text p { margin-top: 9px; font-size: 15px; color: var(--text-2); line-height: 1.62; max-width: 56ch; }
-.an-visual {
-  flex: 0 0 210px; height: 160px; border-radius: 18px;
-  display: grid; place-items: center;
-  color: var(--blue);
+/* la linea: sfuma alle estremità, così non taglia di netto */
+.an-flow::before {
+  content: ""; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 1px;
+  background: linear-gradient(180deg, transparent, var(--border-strong) 8%, var(--border-strong) 92%, transparent);
+}
+.an-step { position: relative; display: flex; gap: 26px; padding: 0 0 34px; }
+.an-step:last-child { padding-bottom: 0; }
+.as-dot {
+  position: relative; z-index: 1; flex: 0 0 43px; height: 43px;
+  display: grid; place-items: center; border-radius: 14px;
+  color: var(--blue); background: var(--bg-elev);
+  border: 1px solid rgba(10,132,255,0.22);
+  transition: border-color .3s, box-shadow .3s, color .3s;
+}
+.as-dot svg { width: 21px; height: 21px; }
+.an-step:hover .as-dot {
+  border-color: rgba(10,132,255,0.55);
+  box-shadow: 0 0 0 5px rgba(10,132,255,0.07);
+}
+.as-body { flex: 1; min-width: 0; padding-top: 2px; }
+.as-num {
+  display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
+  color: var(--text-3); margin-bottom: 5px;
+}
+.as-body h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.as-body p { margin-top: 7px; font-size: 14.5px; line-height: 1.62; color: var(--text-2); max-width: 62ch; }
+@media (max-width: 640px) {
+  .an-flow::before { left: 17px; }
+  .an-step { gap: 18px; padding-bottom: 28px; }
+  .as-dot { flex-basis: 35px; height: 35px; border-radius: 11px; }
+  .as-dot svg { width: 17px; height: 17px; }
+}
+
+/* griglia di copertura: molte celle piccole, per far vedere l'ampiezza
+   del modello in un colpo d'occhio invece che descriverla */
+.cov-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(248px, 1fr));
+  gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 20px; overflow: hidden;
+}
+.cov {
+  padding: 24px 22px 26px; background: var(--bg);
+  transition: background .2s;
+}
+.cov:hover { background: var(--surface); }
+.cov h4 { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; }
+.cov p { margin-top: 7px; font-size: 13.5px; line-height: 1.55; color: var(--text-3); }
+
+/* banda di chiusura */
+.home-cta {
+  margin-top: 108px; padding: clamp(44px, 6vw, 72px) clamp(28px, 5vw, 60px);
+  border: 1px solid var(--border); border-radius: 28px;
   background:
-    radial-gradient(220px 140px at 50% 20%, rgba(10,132,255,0.16), transparent 75%),
-    rgba(0,0,0,0.30);
-  border: 1px solid rgba(10,132,255,0.18);
-  transition: border-color .25s, box-shadow .25s;
+    radial-gradient(760px 320px at 12% -20%, rgba(10,132,255,0.16), transparent 70%),
+    radial-gradient(620px 300px at 88% 120%, rgba(94,92,230,0.14), transparent 72%),
+    var(--surface);
 }
-.an-row:hover .an-visual {
-  border-color: rgba(10,132,255,0.40);
-  box-shadow: 0 10px 34px -8px rgba(10,132,255,0.28);
-}
-.an-visual svg { width: 54px; height: 54px; }
-@media (max-width: 760px) {
-  .an-row, .an-row:nth-child(even) { flex-direction: column-reverse; gap: 22px; padding: 26px 22px; text-align: center; }
-  .an-visual { flex: none; width: 100%; max-width: 300px; height: 120px; }
-  .an-text p { margin-left: auto; margin-right: auto; }
-}
+.home-cta .hero-cta { margin-top: 32px; }
+
 
 .home-verdict {
   position: relative; overflow: hidden; margin-top: 90px;
@@ -510,7 +562,7 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .sec, .chip, .hero-title, .hero-sub { animation: none !important; transition: none !important; }
-  .an-row, .step-card, .sig-card { transition: none !important; }
+  .an-step .as-dot, .step-card, .sig-card { transition: none !important; }
 }
 
 .card {
