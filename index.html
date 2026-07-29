@@ -63,15 +63,29 @@
   <section class="hero">
     <div class="hero-glow"></div>
     <div class="hero-fluid" id="heroFluid" aria-hidden="true"></div>
-    <h1 class="hero-title" data-split="chars" data-split-immediate data-split-delay="26" data-split-duration="1.05" data-split-y="46">The future of<br><span class="grad-text">quantitative investing.</span></h1>
-    <p class="hero-sub" data-split="words" data-split-immediate data-split-delay="34" data-split-duration="0.85" data-split-start="0.45" data-split-y="22">Access the same types of financial metrics used by investment bankers and equity analysts.</p>
+    <div class="hero-inner">
+      <span class="hero-eyebrow">Fundamental analysis, computed</span>
+      <h1 class="hero-title" data-split="chars" data-split-immediate data-split-delay="24" data-split-duration="1.05" data-split-y="46">Equity research<br><span class="grad-text">without the guesswork.</span></h1>
+      <p class="hero-sub" data-split="words" data-split-immediate data-split-delay="32" data-split-duration="0.85" data-split-start="0.45" data-split-y="22">Eleven linked analyses — restated financials through to a discounted cash flow — computed every morning on real data, ending in one rating and one target price.</p>
+      <div class="hero-cta">
+        <button class="btn-primary" data-view="allstocks">↳ Browse the companies</button>
+        <button class="btn-ghost" data-view="method">See the method</button>
+      </div>
+    </div>
+    <div class="hero-strip" aria-label="Coverage at a glance">
+      <div><b id="statCompanies">191</b><span>companies covered</span></div>
+      <div><b>11</b><span>linked analyses each</span></div>
+      <div><b>Daily</b><span>recomputed from source</span></div>
+      <div><b>0</b><span>figures entered by hand</span></div>
+    </div>
   </section>
 
   <section class="home">
 
     <!-- Intro -->
     <div class="home-intro">
-      <h2 class="home-h2">How it works</h2>
+      <span class="home-kicker">How it works</span>
+      <h2 class="home-h2">From filing to verdict, every morning</h2>
       <p class="home-lead">Aequm reproduces, step by step, the fundamental analysis and equity valuation method used by analysts and equity research teams. Pick a company and the model automatically computes a complete analysis — from the reclassified financial statements to the final verdict — with real, always up-to-date data.</p>
     </div>
 
@@ -99,8 +113,9 @@
 
     <!-- The eleven analyses -->
     <div class="home-sec-head">
-      <h2 class="home-h2">The eleven analyses</h2>
-      <p class="home-sub">Every company page is divided into these sections, in the order of the method.</p>
+      <span class="home-kicker">The method</span>
+      <h2 class="home-h2">Eleven analyses, in order</h2>
+      <p class="home-sub">Each one feeds the next. Scroll to see them stack.</p>
     </div>
     <div class="an-list scroll-stack" id="anStack">
       <article class="an-row scroll-stack-card">
@@ -194,6 +209,27 @@
       <div class="scroll-stack-end" aria-hidden="true"></div>
     </div>
 
+    <!-- What the model computes -->
+    <div class="home-sec-head">
+      <span class="home-kicker">Coverage</span>
+      <h2 class="home-h2">What the model computes</h2>
+      <p class="home-sub">Every figure derived from public filings and public rates — no manual entry anywhere in the chain.</p>
+    </div>
+    <div class="cov-grid">
+      <div class="cov"><h4>Restated financials</h4><p>Income statement, balance sheet and cash flow, reclassified the way analysts read them.</p></div>
+      <div class="cov"><h4>Business profile</h4><p>Ten qualitative drivers scored and averaged into the rating matrix row.</p></div>
+      <div class="cov"><h4>Financial profile</h4><p>Seven quantitative metrics scored 0 to 6 on declared thresholds.</p></div>
+      <div class="cov"><h4>Rating matrix</h4><p>Business crossed with finance, giving the anchor rating the rest adjusts.</p></div>
+      <div class="cov"><h4>Liquidity</h4><p>Sources against uses over the next 12–18 months, in notches.</p></div>
+      <div class="cov"><h4>Historical multiples</h4><p>The company's own 5-year and 3-year averages applied to forward metrics.</p></div>
+      <div class="cov"><h4>Peer regression</h4><p>Multiples against expected growth across the sector, placing the company on the line.</p></div>
+      <div class="cov"><h4>WACC</h4><p>Cost of equity and debt blended on sector betas and capital structure.</p></div>
+      <div class="cov"><h4>DCF and scenarios</h4><p>Ten years of free cash flow, two terminal values, and a bear-to-bull range.</p></div>
+      <div class="cov"><h4>Macro context</h4><p>Cycle phase and regime from FRED series, updated daily.</p></div>
+      <div class="cov"><h4>Track record</h4><p>What the model said, measured against what happened — no backfill.</p></div>
+      <div class="cov"><h4>Research note</h4><p>A written two-page PDF for any company, downloaded in one click.</p></div>
+    </div>
+
     <!-- The final verdict -->
     <div class="home-verdict">
       <div class="home-sec-head">
@@ -209,6 +245,17 @@
           <span>6 · Solid</span>
           <span>10 · Excellent</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Closing -->
+    <div class="home-cta">
+      <span class="home-kicker">Start here</span>
+      <h2 class="home-h2">Pick a company and read the verdict</h2>
+      <p class="home-sub">Every analysis on this site is open: the formulas, the sources and the approximations are all documented.</p>
+      <div class="hero-cta">
+        <button class="btn-primary" data-view="allstocks">↳ Browse the companies</button>
+        <button class="btn-ghost" data-view="track">See the track record</button>
       </div>
     </div>
 

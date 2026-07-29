@@ -702,6 +702,13 @@
     if (b) showView(b.dataset.goto);
   });
   $("#brandHome").addEventListener("click", () => showView("landing"));
+  // i pulsanti della home portano alle viste: stanno fuori dalla sidebar,
+  // quindi servono di un gestore proprio
+  const landingEl = $("#landing");
+  if (landingEl) landingEl.addEventListener("click", e => {
+    const b = e.target.closest("button[data-view]");
+    if (b) showView(b.dataset.view);
+  });
 
   // ---- deep-link: l'URL riflette dove sei (#TICKER o #vista), condivisibile ----
   let suppressHash = false;
@@ -2005,6 +2012,9 @@
   // Esposto al boot loader: chiamato dopo il caricamento di data/companies.json
   window.TQ_init = () => {
     saveWatch(); renderBoard();
+    // il numero nella fascia del hero è quello vero dei dati caricati
+    const stat = $("#statCompanies");
+    if (stat) stat.textContent = Object.keys(COMPANIES).length.toLocaleString(LOC());
     // sezione da ripristinare dopo un cambio lingua (l'URL gestisce società/vista)
     let restoreSec = null;
     try {
