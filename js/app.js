@@ -357,7 +357,7 @@
       const X = i => pL + i * (W - pL - pR) / (c.labels.length - 1);
       const Y = v => pT + (H - pT - pB) * (1 - (v - min) / span);
       let grid = "";
-      for (let k = 0; k <= 3; k++) { const gv = min + span * k / 3, yy = Y(gv); grid += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/><text x="${pL - 8}" y="${yy + 4}" text-anchor="end" fill="#6e6e73" font-size="11">${fmtN(gv, 1)}%</text>`; }
+      for (let k = 0; k <= 3; k++) { const gv = min + span * k / 3, yy = Y(gv); grid += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/><text x="${pL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="11">${fmtN(gv, 1)}%</text>`; }
       const area = `<polygon points="${X(0)},${Y(min)} ${c.now.map((v, i) => `${X(i)},${Y(v)}`).join(" ")} ${X(c.now.length - 1)},${Y(min)}" fill="url(#curveGrad)"/>`;
       const line = (pts, color, dash) =>
         `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="5 4"' : ""}/>` +
@@ -903,7 +903,7 @@
     for (let v = minV; v <= maxV + sc.step * 1e-6; v += sc.step) {
       const yy = y(v), zero = Math.abs(v) < sc.step / 2;
       grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,${zero ? 0.16 : 0.06})"/>` +
-              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${fmtM(v)}</text>`;
+              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="10">${fmtM(v)}</text>`;
     }
     labels.forEach((lb, i) => {
       const cx = padL + groupW * i + groupW / 2;
@@ -932,7 +932,7 @@
     for (let i = 0; i <= 4; i++) {
       const v = minV + span * i / 4, yy = y(v);
       grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/>` +
-              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#6e6e73" font-size="10">${opts.pct ? fmtP(v, 0) : fmtM(v)}</text>`;
+              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="10">${opts.pct ? fmtP(v, 0) : fmtM(v)}</text>`;
     }
     labels.forEach((lb, i) => { xlab += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${lb}</text>`; });
     const paths = series.map(s => {
@@ -965,10 +965,10 @@
     for (let i = 0; i <= 4; i++) {
       const v = minY + sy * i / 4;
       grid += `<line x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}" stroke="rgba(255,255,255,0.07)"/>` +
-              `<text x="${x0 - 9}" y="${Y(v) + 4}" text-anchor="end" fill="#6e6e73" font-size="11">${fmtN(v, 1)}x</text>`;
+              `<text x="${x0 - 9}" y="${Y(v) + 4}" text-anchor="end" fill="#86868b" font-size="11">${fmtN(v, 1)}x</text>`;
       const vx = minX + sx * i / 4;
       grid += `<line x1="${X(vx)}" y1="${y0}" x2="${X(vx)}" y2="${y1}" stroke="rgba(255,255,255,0.04)"/>` +
-              `<text x="${X(vx)}" y="${H - 26}" text-anchor="middle" fill="#6e6e73" font-size="11">${fmtP(vx, 0)}</text>`;
+              `<text x="${X(vx)}" y="${H - 26}" text-anchor="middle" fill="#86868b" font-size="11">${fmtP(vx, 0)}</text>`;
     }
     // etichette degli assi
     grid += `<text x="${(x0 + x1) / 2}" y="${H - 7}" text-anchor="middle" fill="#a1a1a6" font-size="11.5" font-weight="600">${opts.xLabel || "Crescita attesa (CAGR)"}</text>`;
@@ -990,7 +990,7 @@
           `<text x="${cx}" y="${labelUp ? cy - 16 : cy + 24}" text-anchor="middle" fill="#0a84ff" font-size="12" font-weight="700">${p.name}</text>`;
       }
       return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="rgba(255,255,255,0.55)"><title>${p.name}: ${fmtP(p.x)} · ${fmtN(p.y, 1)}x</title></circle>` +
-        `<text x="${cx}" y="${ly}" text-anchor="middle" fill="#6e6e73" font-size="10">${p.name}</text>`;
+        `<text x="${cx}" y="${ly}" text-anchor="middle" fill="#86868b" font-size="10">${p.name}</text>`;
     }).join("");
     const legend = `<div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span>${opts.mainLabel || "Società analizzata"}</span><span class="li"><span class="sw" style="background:rgba(255,255,255,0.55)"></span>Peer</span><span class="li"><span class="sw" style="background:#5e5ce6"></span>Retta di regressione</span></div>`;
     return `<div class="chart-box chart-fill"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Regressione'}">${grid}${line}${dots}</svg>${legend}</div>`;

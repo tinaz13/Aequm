@@ -3,3 +3,9 @@ build/__pycache__/
 build/refresh.log
 build/secrets.env
 wikilogos_cache.json
+
+# Impeccable: skill e hook dell'agente, reinstallabili con
+#   npx impeccable install --providers=claude --scope=project
+# 2,8 MB di strumenti, non fanno parte del sito. La configurazione
+# condivisa del detector sta invece in .impeccable/, che è tracciata.
+.claude/

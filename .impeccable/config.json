@@ -1,0 +1,11 @@
+{
+  "detector": {
+    "ignoreRules": [
+      "cramped-padding",
+      "layout-transition",
+      "single-font"
+    ],
+    "ignoreFiles": [],
+    "ignoreValues": []
+  }
+}
