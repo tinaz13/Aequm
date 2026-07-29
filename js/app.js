@@ -1300,97 +1300,117 @@
   }
 
   // ============================================================
-  // Report PDF — nota di ricerca, 1-2 pagine
+  // Report PDF — nota di ricerca scritta, 1-2 pagine
   // ------------------------------------------------------------
-  // È un DOCUMENTO SCRITTO, non una copia stampata della scheda:
-  // niente tabelle, niente grafici, niente elenco delle undici
-  // analisi. La prosa cita i numeri che contano e lascia il
-  // dettaglio al sito, che resta la fonte navigabile.
-  // Il PDF lo produce il browser (Stampa → Salva come PDF): niente
-  // librerie da mezzo mega, e il testo resta selezionabile.
+  // Documento di solo testo, generato direttamente in PDF da
+  // js/pdf.js: si scarica al clic, senza passare dalla finestra di
+  // stampa. Non è una copia della scheda — niente tabelle né
+  // grafici — ma un riassunto che cita i numeri che contano e
+  // lascia il dettaglio al sito.
   // ============================================================
-  function buildReport(D) {
+  const PDF_INK   = [0.07, 0.07, 0.08];
+  const PDF_GRAY  = [0.42, 0.42, 0.44];
+  const PDF_BLUE  = [0.00, 0.376, 0.874];
+  const PDF_GREEN = [0.10, 0.498, 0.216];
+  const PDF_RED   = [0.765, 0.208, 0.169];
+  const pdfSign = v => !isFinite(v) ? PDF_INK : v >= 0 ? PDF_GREEN : PDF_RED;
+
+  function reportDoc(D) {
     const c = D.company, s = D.synth, cur = c.currency;
-    const key = c._key || c.ticker;
+    const doc = PDF.doc({ marginX: 46, marginTop: 44, marginBottom: 46 });
     const today = new Date().toLocaleDateString(LOC(), { day: "numeric", month: "long", year: "numeric" });
     const gen = window.TQ_DATA && window.TQ_DATA.generatedAt ? new Date(window.TQ_DATA.generatedAt) : null;
     const source = (window.TQ_DATA && window.TQ_DATA.source) || "Yahoo Finance";
-    const tone = (window.TQ_LOGOS || {})[key];
-    const logo = tone
-      ? `<div class="rep-logo logo-tile tone-${tone}"><img src="assets/logos/${encodeURIComponent(key)}.png" alt=""></div>`
-      : `<div class="rep-logo" style="background:linear-gradient(135deg,${c.color1},${c.color2})">${c.ticker[0]}</div>`;
 
-    const narr = narrative(D).map(n => `
-      <section class="rep-narr-sec">
-        <h3>${n.title}</h3>
-        ${n.paras.filter(Boolean).map(p => `<p>${p}</p>`).join("")}
-      </section>`).join("");
+    // ---- carta intestata ----
+    doc.text([{ t: "Aequm · Fundamental analysis and equity valuation" }],
+      { size: 7.5, color: PDF_GRAY, tracking: 1.05, after: 5 });
+    doc.rule({ thickness: 1.6, color: PDF_INK }).gap(13);
 
-    return `
-      <article class="rep">
-        <header class="rep-head">
-          <div class="rep-brand">Aequm · Fundamental analysis and equity valuation</div>
-          <div class="rep-id">
-            ${logo}
-            <div class="rep-id-txt">
-              <h1>${c.name}</h1>
-              <div class="rep-meta">${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}</div>
-            </div>
-            <div class="rep-rating">
-              <div class="rep-score">${s.finalLabel}</div>
-              <div class="rep-sub">${fmtN(s.finalScore, 2)} / 10</div>
-            </div>
-          </div>
-          <div class="rep-strip">
-            <div><span>Price</span><b>${fmtPrice(c.price, cur)}</b></div>
-            <div><span>Target</span><b>${fmtPrice(s.avgTarget, cur)}</b></div>
-            <div><span>Upside</span><b class="${cls(s.avgUp)}">${signP(s.avgUp)}</b></div>
-            <div><span>WACC</span><b>${fmtP(D.wacc.wacc)}</b></div>
-            <div><span>Verdict</span><b>${s.giudizio}</b></div>
-          </div>
-        </header>
+    const yTop = doc.y();
+    doc.text([{ t: c.name, b: true }], { size: 17, leading: 19, width: 380 });
+    // settore e paese arrivano dal dataset in italiano: sullo schermo li
+    // traduce l'i18n del DOM, qui va chiesto a mano
+    doc.text([{ t: TQtp(`${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}`) }],
+      { size: 8.2, color: PDF_GRAY, width: 380 });
+    const yLeft = doc.y();
+    doc.setY(yTop);
+    doc.text([{ t: s.finalLabel, b: true }], { size: 21, leading: 22, align: "right" });
+    doc.text([{ t: `${fmtN(s.finalScore, 2)} / 10` }], { size: 7.6, align: "right", color: PDF_GRAY });
+    doc.setY(Math.max(yLeft, doc.y())).gap(12);
 
-        ${narr}
+    // ---- fascetta dei numeri chiave ----
+    doc.rule({ thickness: 0.6, color: [0.78, 0.78, 0.80] }).gap(6);
+    doc.columns([
+      { label: "PRICE", value: fmtPrice(c.price, cur) },
+      { label: "TARGET", value: fmtPrice(s.avgTarget, cur) },
+      { label: "UPSIDE", value: signP(s.avgUp), color: pdfSign(s.avgUp) },
+      { label: "WACC", value: fmtP(D.wacc.wacc) },
+      { label: "VERDICT", value: TQtp(s.giudizio) },
+    ]);
+    doc.gap(6).rule({ thickness: 0.6, color: [0.78, 0.78, 0.80] }).gap(4);
 
-        <footer class="rep-foot">
-          <p><b>Method and limits.</b> Every figure above is computed by a rules-based model from public data, recomputed daily: statements are restated, business and financial profiles are scored and crossed into a rating matrix, and liquidity, market quality and valuation adjust the result in notches. Forecast years are the model's own extrapolation, not analyst consensus; statements are as currently reported, not point-in-time; peers are drawn from the covered universe. The full workings — statements, rating matrix, multiples, peer regression, WACC and DCF — are available on the site.</p>
-          <p class="rep-disc"><b>Not investment advice.</b> This is the automated output of a valuation model, produced for research and educational purposes, and is not a solicitation to buy or sell any security. Figures may contain errors and carry no warranty.</p>
-          <p class="rep-cite">Aequm · ${c.name} (${c.ticker}) · generated ${today} · data from ${source}${gen ? `, updated ${gen.toLocaleDateString(LOC())}` : ""} · amounts in millions of ${cur}</p>
-        </footer>
-      </article>`;
+    // ---- il testo, sezione per sezione ----
+    for (const sec of narrative(D)) {
+      doc.gap(9);
+      doc.text([{ t: sec.title.toUpperCase(), b: true }],
+        { size: 8.6, color: PDF_BLUE, tracking: 0.85, after: 3 });
+      for (const para of sec.paras.filter(Boolean)) {
+        const cut = para.indexOf("<ul");
+        if (cut < 0) {
+          doc.text(PDF.runs(para), { size: 9.6, leading: 13.6, align: "justify", after: 4 });
+          continue;
+        }
+        // il paragrafo delle leve porta un elenco: prima l'attacco, poi i punti
+        doc.text(PDF.runs(para.slice(0, cut)), { size: 9.6, leading: 13.6, align: "justify", after: 3 });
+        const items = para.slice(cut).match(/<li>([\s\S]*?)<\/li>/g) || [];
+        for (const it of items) {
+          const body = it.replace(/<\/?li>/g, "");
+          doc.text([{ t: "\u2022" }], { size: 9.6, leading: 13.2, indent: 8 });
+          doc.setY(doc.y() - 13.2);
+          doc.text(PDF.runs(body), { size: 9.6, leading: 13.2, indent: 20, after: 2.5 });
+        }
+        doc.gap(2);
+      }
+    }
+
+    // ---- chiusura ----
+    doc.gap(11).rule({ thickness: 0.6, color: [0.78, 0.78, 0.80] }).gap(7);
+    doc.text(PDF.runs("<b>Method and limits.</b> Every figure above is computed by a rules-based model from public data, recomputed daily: statements are restated, business and financial profiles are scored and crossed into a rating matrix, and liquidity, market quality and valuation adjust the result in notches. Forecast years are the model's own extrapolation, not analyst consensus; statements are as currently reported, not point-in-time; peers are drawn from the covered universe. The full workings — statements, rating matrix, multiples, peer regression, WACC and DCF — are available on the site."),
+      { size: 7.4, leading: 10.4, align: "justify", color: [0.24, 0.24, 0.27], after: 5 });
+    doc.text(PDF.runs("<b>Not investment advice.</b> This is the automated output of a valuation model, produced for research and educational purposes, and is not a solicitation to buy or sell any security. Figures may contain errors and carry no warranty."),
+      { size: 7.4, leading: 10.4, align: "justify", color: [0.24, 0.24, 0.27], after: 7 });
+    doc.text([{ t: `Aequm · ${c.name} (${c.ticker}) · generated ${today} · data from ${source}${gen ? `, updated ${gen.toLocaleDateString(LOC())}` : ""} · amounts in millions of ${cur}` }],
+      { size: 6.8, color: PDF_GRAY, align: "center" });
+
+    return doc;
   }
 
-  // Il pulsante costruisce il report, lascia un istante all'i18n (che
-  // traduce via MutationObserver) e apre la stampa. Alla chiusura del
-  // dialogo il report viene smontato: non deve pesare sulla pagina.
-  let printing = false;
+  // i giudizi del motore sono italiani: nel PDF non c'è l'i18n del DOM,
+  // quindi la traduzione va chiesta esplicitamente
+  const TQtp = txt => (window.TQ_tp ? window.TQ_tp(txt) : txt);
+
+  // Il clic scarica il file: nessuna finestra di stampa di mezzo.
+  // Il pulsante si blocca per la durata della generazione, e il
+  // ripristino passa da un solo punto perché un errore non lo lasci
+  // morto fino al ricaricamento della pagina.
+  let building = false;
   function downloadReport() {
-    if (!current || printing) return;
-    const rep = $("#report");
+    if (!current || building) return;
     const btn = $("#coPdf");
-    // il ripristino sta in una funzione sola, richiamata da OGNI uscita:
-    // se la generazione o la stampa fallissero senza, il flag resterebbe
-    // alzato e il pulsante morto fino al ricaricamento della pagina
-    const done = () => {
-      document.body.classList.remove("printing");
-      rep.innerHTML = "";
-      if (btn) btn.classList.remove("busy");
-      printing = false;
-    };
-    printing = true;
+    building = true;
     if (btn) btn.classList.add("busy");
     try {
-      rep.innerHTML = buildReport(current);
+      const c = current.company;
+      const key = c._key || c.ticker;
+      const day = new Date().toISOString().slice(0, 10);
+      reportDoc(current).download(`Aequm-${key.replace(/[^\w.-]/g, "")}-${day}.pdf`);
     } catch (e) {
-      done();
-      return;
+      console.error("Report PDF non generato:", e);
+    } finally {
+      building = false;
+      if (btn) btn.classList.remove("busy");
     }
-    document.body.classList.add("printing");
-    // l'attesa lascia all'i18n (che traduce via MutationObserver) il tempo
-    // di lavorare sul DOM appena creato, prima che il browser lo fotografi
-    setTimeout(() => {
-      try { window.print(); } finally { done(); }
-    }, 120);
   }
 
   function secSintesi(D) {
