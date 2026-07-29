@@ -1047,13 +1047,15 @@ h3 .info { margin-left: 8px; }
 
 
 /* ============================================================
-   Report PDF
+   Report PDF — nota di ricerca scritta, 1-2 pagine
    ------------------------------------------------------------
-   Il report vive in #report, nascosto a schermo e visibile solo
-   in stampa. Il PDF lo produce il browser (Stampa → Salva come
-   PDF): testo e grafici restano vettoriali, senza librerie né
-   rasterizzazione. Tutta la palette è in variabili CSS, quindi
-   per la carta basta ridefinirle: niente fondo nero da stampare.
+   Il report vive in #report, nascosto a schermo e visibile solo in
+   stampa. È un documento di TESTO: niente tabelle, niente grafici,
+   niente copia della scheda — quella resta sul sito. Il PDF lo
+   produce il browser (Stampa → Salva come PDF), quindi il testo
+   resta selezionabile e non serve alcuna libreria.
+   La palette del sito è tutta in variabili CSS: per la carta basta
+   ridefinirle, senza toccare una riga di markup.
    ============================================================ */
 #report { display: none; }
 
@@ -1069,137 +1071,81 @@ h3 .info { margin-left: 8px; }
 .pdf-btn.busy { opacity: 0.5; pointer-events: none; }
 
 @media print {
-  /* ---- palette per la carta: si ridefiniscono le variabili globali ---- */
+  /* ---- palette per la carta ---- */
   :root {
-    --bg: #ffffff; --bg-elev: #ffffff;
-    --surface: #ffffff; --surface-2: #f5f5f7;
+    --bg: #fff; --bg-elev: #fff; --surface: #fff; --surface-2: #f5f5f7;
     --border: rgba(0,0,0,0.14); --border-strong: rgba(0,0,0,0.28);
-    --text: #111113; --text-2: #3a3a3c; --text-3: #6b6b70;
-    --blue: #0060df; --indigo: #4b49c4; --green: #1a7f37;
-    --red: #c3352b; --orange: #b26a00; --teal: #0a6e8a; --yellow: #8a6d00;
+    --text: #111113; --text-2: #33333a; --text-3: #6b6b70;
+    --blue: #0060df; --green: #1a7f37; --red: #c3352b; --orange: #b26a00;
   }
-  @page { size: A4; margin: 14mm 13mm 15mm; }
-  html, body { background: #fff !important; color: #111113 !important; font-size: 10.2pt; }
+  @page { size: A4; margin: 15mm 16mm; }
+  html, body { background: #fff !important; color: #111113 !important; }
 
-  /* ---- via tutta l'interfaccia: resta solo il report ---- */
+  /* ---- resta solo il report ---- */
   .sidebar, .section-nav-wrap, #sections, .co-header, .co-back, .footer,
-  #landing, #allstocks, #track, #method, #macro,
-  .hero-fluid, .hero-glow, .mh-glow, .tr-hero-glow { display: none !important; }
+  #landing, #allstocks, #track, #method, #macro { display: none !important; }
   .app-shell { display: block !important; }
-  .main-area { padding: 0 !important; }
-  #dashboard { display: block !important; padding: 0 !important; }
+  .main-area, #dashboard { display: block !important; padding: 0 !important; }
   #report { display: block !important; }
-  /* controlli dell'analista: non hanno senso su carta */
-  .seg, .ov-select, .ov-reset, .watch-btn, .pdf-btn, .info-btn { display: none !important; }
   * { animation: none !important; transition: none !important; box-shadow: none !important; }
 
-  /* ---- copertina ---- */
-  .rep-cover { break-after: page; padding-top: 4mm; }
+  .rep { font-size: 9.6pt; line-height: 1.5; }
+
+  /* ---- testata compatta: non è una copertina, è una carta intestata ---- */
   .rep-brand {
-    font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.12em; color: var(--text-3);
-    padding-bottom: 8mm; border-bottom: 2px solid #111113;
+    font-size: 7.5pt; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.13em; color: var(--text-3);
+    padding-bottom: 2.5mm; border-bottom: 1.6pt solid #111113;
   }
-  .rep-id { display: flex; align-items: center; gap: 6mm; margin-top: 9mm; }
+  .rep-id { display: flex; align-items: center; gap: 4mm; margin-top: 4mm; }
   .rep-logo {
-    width: 20mm; height: 20mm; border-radius: 4mm; flex-shrink: 0;
-    display: grid; place-items: center; color: #fff; font-size: 15pt; font-weight: 800;
+    width: 13mm; height: 13mm; border-radius: 2.6mm; flex-shrink: 0;
+    display: grid; place-items: center; color: #fff; font-size: 11pt; font-weight: 800;
     border: 1px solid var(--border); overflow: hidden;
   }
-  .rep-logo img { width: 76%; height: 76%; object-fit: contain; }
-  /* i loghi bianchi sono pensati per il fondo nero del sito: su carta
-     bianca sparirebbero, quindi solo a quelli si dà una piastrella scura */
+  .rep-logo img { width: 74%; height: 74%; object-fit: contain; }
   .rep-logo.tone-dark, .rep-logo.tone-mid { background: #fff !important; }
+  /* i loghi bianchi sono fatti per il fondo nero del sito: su carta
+     bianca sparirebbero, quindi solo a quelli va la piastrella scura */
   .rep-logo.tone-light { background: #1d1d1f !important; border-color: #1d1d1f; }
-  .rep-id h1 { font-size: 25pt; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-  .rep-meta { font-size: 10pt; color: var(--text-2); margin-top: 2mm; }
+  .rep-id-txt { flex: 1; min-width: 0; }
+  .rep-id h1 { font-size: 17pt; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
+  .rep-meta { font-size: 8.2pt; color: var(--text-2); margin-top: 1mm; }
+  .rep-rating { text-align: right; flex-shrink: 0; }
+  .rep-score { font-size: 21pt; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .rep-rating .rep-sub { font-size: 7.6pt; color: var(--text-3); margin-top: 0.8mm; }
 
-  .rep-verdict {
-    display: flex; align-items: center; gap: 6mm; margin-top: 10mm;
-    padding: 6mm; border: 1px solid var(--border-strong); border-radius: 4mm;
+  .rep-strip {
+    display: flex; gap: 3mm; margin-top: 4mm; padding: 2.6mm 0;
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
   }
-  .rep-score { font-size: 34pt; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
-  .rep-jud { font-size: 15pt; font-weight: 700; }
-  .rep-sub { font-size: 9.5pt; color: var(--text-2); margin-top: 1mm; }
+  .rep-strip > div { flex: 1; min-width: 0; }
+  .rep-strip span {
+    display: block; font-size: 6.6pt; text-transform: uppercase;
+    letter-spacing: 0.09em; color: var(--text-3); font-weight: 700;
+  }
+  .rep-strip b { font-size: 10pt; font-weight: 700; display: block; margin-top: 0.6mm; }
 
-  .rep-kpis { display: flex; gap: 4mm; margin-top: 6mm; }
-  .rep-kpis > div {
-    flex: 1; padding: 4mm; border: 1px solid var(--border); border-radius: 3mm;
-  }
-  .rep-kpis span {
-    display: block; font-size: 7.5pt; text-transform: uppercase;
-    letter-spacing: 0.08em; color: var(--text-3); font-weight: 700;
-  }
-  .rep-kpis b { font-size: 13pt; font-weight: 700; display: block; margin-top: 1.5mm; }
-  .rep-dates { margin-top: 8mm; font-size: 8pt; color: var(--text-3); line-height: 1.6; }
-
-  /* ---- narrativa e sezioni ---- */
-  .rep-narrative, .rep-sec { break-before: page; }
-  .rep-h2 {
-    font-size: 15pt; font-weight: 800; letter-spacing: -0.02em;
-    padding-bottom: 3mm; margin-bottom: 6mm; border-bottom: 1px solid var(--border-strong);
-    display: flex; align-items: baseline; gap: 4mm;
-  }
-  .rep-num { font-size: 9pt; color: var(--text-3); font-weight: 700; }
-  .rep-narr-sec { margin-bottom: 7mm; break-inside: avoid; }
+  /* ---- il tema vero e proprio ---- */
+  .rep-narr-sec { margin-top: 4.6mm; break-inside: avoid; }
   .rep-narr-sec h3 {
-    font-size: 10.5pt; font-weight: 800; margin-bottom: 2.5mm;
-    text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue);
+    font-size: 8.6pt; font-weight: 800; margin-bottom: 1.6mm;
+    text-transform: uppercase; letter-spacing: 0.08em; color: var(--blue);
   }
-  .rep-narr-sec p { font-size: 10pt; line-height: 1.62; margin-bottom: 3mm; text-align: justify; }
-  .rep-fail { font-size: 10pt; color: var(--text-3); font-style: italic; }
-
-  /* ---- schede, tabelle e grafici sulla carta ---- */
-  .card {
-    background: #fff !important; border: 1px solid var(--border) !important;
-    border-radius: 3mm; padding: 5mm !important; margin-bottom: 5mm;
-    break-inside: avoid;
-  }
-  .card h3 { font-size: 11.5pt; }
-  .card .card-sub { font-size: 8.5pt; margin-bottom: 4mm; }
-  .grid-2 { display: grid !important; grid-template-columns: 1fr 1fr; gap: 5mm; }
-  .tbl, .matrix { font-size: 8.2pt; width: 100%; }
-  .tbl th, .tbl td, .matrix th, .matrix td { padding: 1.6mm 2mm !important; }
-  .tbl thead th, .matrix thead th { background: #f2f2f4 !important; color: #111113 !important; }
-  tr, .tp-card, .chart-box { break-inside: avoid; }
-  .tbl-wrap { overflow: visible !important; }
-  .tp-cards { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
-  .tp-card { border: 1px solid var(--border); border-radius: 3mm; padding: 4mm; }
-  .tp-card .p { font-size: 14pt; }
-  .verdict, .th-card::before, .playbook::before { background: none !important; }
-
-  /* i grafici sono SVG con colori inline: le regole CSS vincono sugli
-     attributi di presentazione, quindi griglie e etichette tornano
-     leggibili su fondo bianco senza toccare il codice dei grafici */
-  .chart-box svg line { stroke: rgba(0,0,0,0.13) !important; }
-  .chart-box svg text { fill: #55555a !important; }
-  .legend { font-size: 8pt !important; color: var(--text-2) !important; }
-  .heat td.hv { color: #111113 !important; }
-  /* bordi e fondi della matrice sono in bianco semitrasparente: sulla
-     carta sparirebbero, e con loro la cella che indica il rating */
-  .matrix th, .matrix td { border-color: rgba(0,0,0,0.16) !important; }
-  .matrix thead th, .matrix tbody th { background: #f2f2f4 !important; color: #3a3a3c !important; }
-  .matrix td.cell-active {
-    background: #111113 !important; color: #fff !important;
-    box-shadow: inset 0 0 0 2px #111113 !important;
-  }
-  .meter .m-bar { background: #e8e8ec !important; }
-  .score-pill, .ind-tag { border: 1px solid rgba(0,0,0,0.12); }
+  .rep-narr-sec p { margin-bottom: 2mm; text-align: justify; hyphens: auto; }
+  .rep-narr-sec p:last-child { margin-bottom: 0; }
+  .rep-ul { margin: 1.4mm 0 0 4.5mm; padding: 0; }
+  .rep-ul li { margin-bottom: 1.2mm; line-height: 1.45; text-align: left; }
+  .pos { color: var(--green) !important; }
+  .neg { color: var(--red) !important; }
 
   /* ---- chiusura ---- */
-  .rep-foot { break-before: page; }
-  .rep-foot p { font-size: 8.6pt; line-height: 1.6; color: var(--text-2); margin-bottom: 4mm; }
+  .rep-foot { margin-top: 6mm; padding-top: 2.6mm; border-top: 1px solid var(--border); break-inside: avoid; }
+  .rep-foot p { font-size: 7.4pt; line-height: 1.5; color: var(--text-2); margin-bottom: 2mm; text-align: justify; }
   .rep-foot b { color: #111113; }
-  .rep-disc {
-    padding: 4mm; border: 1px solid var(--border-strong); border-radius: 3mm;
-    background: #f7f7f9 !important;
-  }
+  .rep-disc { padding: 2.2mm 2.6mm; border: 1px solid var(--border-strong); border-radius: 1.6mm; }
   .rep-cite {
-    margin-top: 6mm; padding-top: 3mm; border-top: 1px solid var(--border);
-    font-size: 7.5pt; color: var(--text-3); text-align: center;
+    margin-top: 2.6mm; font-size: 6.8pt; color: var(--text-3);
+    text-align: center; text-align-last: center;
   }
-}
-@media print {
-  .rep-ul { margin: 2mm 0 0 5mm; padding: 0; }
-  .rep-ul li { font-size: 9.6pt; line-height: 1.55; margin-bottom: 1.8mm; text-align: left; }
 }

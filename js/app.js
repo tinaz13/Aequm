@@ -1161,15 +1161,19 @@
   };
 
   // giudizi del motore (italiani) → aggettivi inglesi per la prosa
+  // Le stesse parole che il vocabolario i18n usa nel resto del sito, in
+  // minuscolo perché nella prosa stanno dentro la frase: un report che
+  // dice "adequate" dove la scheda dice "Sufficient" sembra un altro giudizio.
   const GIU_EN = {
     // profilo finanziario / liquidità / giudizio finale
-    "Eccellente": "excellent", "Ottimo": "very good", "Buono": "good",
-    "Sufficiente": "adequate", "Insufficiente": "weak", "Gravemente insufficiente": "severely weak",
+    "Eccellente": "excellent", "Ottimo": "great", "Buono": "good",
+    "Sufficiente": "sufficient", "Insufficiente": "insufficient",
+    "Gravemente insufficiente": "severely insufficient",
     "Soddisfacente": "satisfactory", "Critica": "critical", "Molto buono": "very good",
     "Discreto": "fair", "Debole": "weak", "Rischioso": "risky", "Critico": "critical",
     // profilo di business (scala propria: da "molto solido" a "pericolante")
     "Molto solido": "very solid", "Solido": "solid", "Stabile": "stable",
-    "Poco stabile": "unstable", "Logoro": "worn", "Pericolante": "fragile",
+    "Poco stabile": "shaky", "Logoro": "worn", "Pericolante": "precarious",
     // verdetto speciale quando la liquidità è sotto 0,80x
     "Evitare l'investimento (liquidità critica)": "avoid — liquidity is critical",
   };
@@ -1195,7 +1199,9 @@
     if (s.qualNotch) drivers.push(`${s.qualNotch > 0 ? "+" : ""}${fmtN(s.qualNotch, 2)} for market quality`);
     if (s.quantNotch) drivers.push(`${s.quantNotch > 0 ? "+" : ""}${s.quantNotch} for valuation`);
     out.push({ title: "Verdict", paras: [
-      `${c.name} (${c.ticker}, ${c.exchange}) is rated <b>${s.finalLabel} — ${gEn(s.giudizio)}</b>, a final score of ${fmtN(s.finalScore, 2)} out of 10. The score starts from the rating matrix, which crosses a business profile of ${fmtN(D.bp.media, 2)} with a financial profile of ${fmtN(D.fp.media, 2)} and lands on cell <b>${s.matrixCell}</b> (${fmtN(s.matrixScore, 2)}).` +
+      // nel caso "evitare" il giudizio lo porta il paragrafo successivo:
+      // ripeterlo qui produrrebbe un doppio inciso illeggibile
+      `${c.name} (${c.ticker}, ${c.exchange}) is rated <b>${s.finalLabel}</b>${s.avoid ? "" : ` — <b>${gEn(s.giudizio)}</b>`}, a final score of ${fmtN(s.finalScore, 2)} out of 10. The score starts from the rating matrix, which crosses a business profile of ${fmtN(D.bp.media, 2)} with a financial profile of ${fmtN(D.fp.media, 2)} and lands on cell <b>${s.matrixCell}</b> (${fmtN(s.matrixScore, 2)}).` +
         (drivers.length ? ` Three notch adjustments follow — ${joinEn(drivers)} — each worth a third of a point.` : ` No notch adjustment applies.`),
       `At ${fmtPrice(P, cur)} the shares trade ${isFinite(s.avgUp) ? `${signP(s.avgUp)} against an average target of ${fmtPrice(s.avgTarget, cur)}` : "with no computable target"}, derived from ${["none of the three", "one of the three", "two of the three", "all three"][s.targets.filter(t => t.relevant).length]} valuation methods.` +
         (D.liq.avoid ? ` <b>The liquidity analysis flags this company as one to avoid</b>: sources of cash do not cover the commitments falling due over the next 12–18 months.` : ""),
@@ -1294,23 +1300,15 @@
   }
 
   // ============================================================
-  // Report completo (PDF)
+  // Report PDF — nota di ricerca, 1-2 pagine
   // ------------------------------------------------------------
-  // Copertina + narrativa + TUTTE E UNDICI le sezioni, generate
-  // dalle STESSE funzioni che disegnano il sito: il report non può
-  // divergere dalla scheda, perché è la scheda. Il PDF vero lo
-  // produce il browser (Stampa → Salva come PDF): niente librerie
-  // da 500 KB e nessuna rasterizzazione, quindi testo e grafici
-  // restano vettoriali e selezionabili.
+  // È un DOCUMENTO SCRITTO, non una copia stampata della scheda:
+  // niente tabelle, niente grafici, niente elenco delle undici
+  // analisi. La prosa cita i numeri che contano e lascia il
+  // dettaglio al sito, che resta la fonte navigabile.
+  // Il PDF lo produce il browser (Stampa → Salva come PDF): niente
+  // librerie da mezzo mega, e il testo resta selezionabile.
   // ============================================================
-  const REPORT_SECTIONS = [
-    ["Summary", secSintesi], ["Restated financials", secRiclassifiche],
-    ["Business profile", secBusiness], ["Financial profile", secFinanziario],
-    ["Rating matrix", secRating], ["Liquidity", secLiquidita],
-    ["Qualitative market profile", secQualitativo], ["Historical multiples", secMultipli],
-    ["Peer analysis", secPeer], ["WACC", secWacc], ["DCF", secDcf],
-  ];
-
   function buildReport(D) {
     const c = D.company, s = D.synth, cur = c.currency;
     const key = c._key || c.ticker;
@@ -1328,51 +1326,36 @@
         ${n.paras.filter(Boolean).map(p => `<p>${p}</p>`).join("")}
       </section>`).join("");
 
-    const body = REPORT_SECTIONS.map(([title, fn], i) => {
-      let html = "";
-      try { html = fn(D); } catch (e) { html = `<p class="rep-fail">This section could not be generated.</p>`; }
-      return `<section class="rep-sec"><h2 class="rep-h2"><span class="rep-num">${String(i + 1).padStart(2, "0")}</span>${title}</h2>${html}</section>`;
-    }).join("");
-
     return `
       <article class="rep">
-        <header class="rep-cover">
+        <header class="rep-head">
           <div class="rep-brand">Aequm · Fundamental analysis and equity valuation</div>
           <div class="rep-id">
             ${logo}
-            <div>
+            <div class="rep-id-txt">
               <h1>${c.name}</h1>
               <div class="rep-meta">${c.ticker} · ${c.exchange} · ${c.sector} · ${c.country}</div>
             </div>
-          </div>
-          <div class="rep-verdict">
-            <div class="rep-score">${s.finalLabel}</div>
-            <div>
-              <div class="rep-jud">${s.giudizio}</div>
-              <div class="rep-sub">Overall score ${fmtN(s.finalScore, 2)} / 10</div>
+            <div class="rep-rating">
+              <div class="rep-score">${s.finalLabel}</div>
+              <div class="rep-sub">${fmtN(s.finalScore, 2)} / 10</div>
             </div>
           </div>
-          <div class="rep-kpis">
-            <div><span>Current price</span><b>${fmtPrice(c.price, cur)}</b></div>
-            <div><span>Average target</span><b>${fmtPrice(s.avgTarget, cur)}</b></div>
-            <div><span>Upside / downside</span><b class="${cls(s.avgUp)}">${signP(s.avgUp)}</b></div>
+          <div class="rep-strip">
+            <div><span>Price</span><b>${fmtPrice(c.price, cur)}</b></div>
+            <div><span>Target</span><b>${fmtPrice(s.avgTarget, cur)}</b></div>
+            <div><span>Upside</span><b class="${cls(s.avgUp)}">${signP(s.avgUp)}</b></div>
             <div><span>WACC</span><b>${fmtP(D.wacc.wacc)}</b></div>
+            <div><span>Verdict</span><b>${s.giudizio}</b></div>
           </div>
-          <div class="rep-dates">Report generated on ${today} · market and financial data from ${source}${gen ? `, last updated ${gen.toLocaleDateString(LOC())}` : ""} · values in millions of ${cur}</div>
         </header>
 
-        <section class="rep-narrative">
-          <h2 class="rep-h2"><span class="rep-num">—</span>Investment case</h2>
-          ${narr}
-        </section>
-
-        ${body}
+        ${narr}
 
         <footer class="rep-foot">
-          <p><b>Method.</b> Every figure in this report is computed by a rules-based model from public data: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, and liquidity, market quality and valuation adjust the result in notches. The three valuation methods — historical multiples, peer regression and discounted cash flow — are each subjected to a relevance test, and those that fail it are excluded and shown as such.</p>
-          <p><b>Limitations.</b> Forecast years are the model's own extrapolation, not analyst consensus. Financial statements are as currently reported, not point-in-time. Peer groups are built within the covered universe. Where an input required by the method is not machine-readable, a declared approximation or a neutral value is used.</p>
-          <p class="rep-disc"><b>This document is not investment advice</b>, nor a solicitation to buy or sell any security. It is the automated output of a valuation model, produced for research and educational purposes. Figures may contain errors and are provided without warranty. Anyone acting on this material does so at their own risk.</p>
-          <p class="rep-cite">Aequm · ${c.name} (${c.ticker}) · ${today}</p>
+          <p><b>Method and limits.</b> Every figure above is computed by a rules-based model from public data, recomputed daily: statements are restated, business and financial profiles are scored and crossed into a rating matrix, and liquidity, market quality and valuation adjust the result in notches. Forecast years are the model's own extrapolation, not analyst consensus; statements are as currently reported, not point-in-time; peers are drawn from the covered universe. The full workings — statements, rating matrix, multiples, peer regression, WACC and DCF — are available on the site.</p>
+          <p class="rep-disc"><b>Not investment advice.</b> This is the automated output of a valuation model, produced for research and educational purposes, and is not a solicitation to buy or sell any security. Figures may contain errors and carry no warranty.</p>
+          <p class="rep-cite">Aequm · ${c.name} (${c.ticker}) · generated ${today} · data from ${source}${gen ? `, updated ${gen.toLocaleDateString(LOC())}` : ""} · amounts in millions of ${cur}</p>
         </footer>
       </article>`;
   }
@@ -1383,18 +1366,30 @@
   let printing = false;
   function downloadReport() {
     if (!current || printing) return;
-    printing = true;
     const rep = $("#report");
     const btn = $("#coPdf");
-    if (btn) btn.classList.add("busy");
-    rep.innerHTML = buildReport(current);
-    document.body.classList.add("printing");
-    setTimeout(() => {
-      window.print();
+    // il ripristino sta in una funzione sola, richiamata da OGNI uscita:
+    // se la generazione o la stampa fallissero senza, il flag resterebbe
+    // alzato e il pulsante morto fino al ricaricamento della pagina
+    const done = () => {
       document.body.classList.remove("printing");
       rep.innerHTML = "";
       if (btn) btn.classList.remove("busy");
       printing = false;
+    };
+    printing = true;
+    if (btn) btn.classList.add("busy");
+    try {
+      rep.innerHTML = buildReport(current);
+    } catch (e) {
+      done();
+      return;
+    }
+    document.body.classList.add("printing");
+    // l'attesa lascia all'i18n (che traduce via MutationObserver) il tempo
+    // di lavorare sul DOM appena creato, prima che il browser lo fotografi
+    setTimeout(() => {
+      try { window.print(); } finally { done(); }
     }, 120);
   }
 
