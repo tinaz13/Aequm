@@ -83,9 +83,13 @@ button { font-family: inherit; cursor: pointer; }
 .sr-exch { color: var(--text-3); font-size: 12px; }
 
 /* ============ Hero ============ */
+/* il hero occupa quasi tutta la prima schermata: min-height invece di sole
+   padding, così regge sia su un portatile sia su un monitor grande */
 .hero {
   position: relative; text-align: center;
-  padding: 110px 24px 90px; overflow: hidden;
+  min-height: min(92vh, 900px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 132px 24px 116px; overflow: hidden;
 }
 .hero::after {
   content: ""; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
@@ -93,7 +97,7 @@ button { font-family: inherit; cursor: pointer; }
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent);
 }
 .hero-glow {
-  position: absolute; inset: -34% -20% auto; height: 640px; pointer-events: none;
+  position: absolute; inset: -34% -20% auto; height: 780px; pointer-events: none;
   background:
     radial-gradient(640px 360px at 28% 58%, rgba(10,132,255,0.26), transparent 70%),
     radial-gradient(620px 340px at 72% 40%, rgba(94,92,230,0.24), transparent 70%),
@@ -119,8 +123,8 @@ button { font-family: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .hero-fluid { display: none; } }
 .hero-title {
   position: relative;
-  font-size: clamp(40px, 7vw, 72px); font-weight: 700;
-  letter-spacing: -0.03em; line-height: 1.05;
+  font-size: clamp(46px, 8.2vw, 96px); font-weight: 700;
+  letter-spacing: -0.035em; line-height: 1.02;
 }
 /* l'entrata del titolo la gestisce js/split-text.js (GSAP, lettera per lettera):
    qui niente keyframes, altrimenti le due animazioni si sovrappongono */
@@ -131,8 +135,9 @@ button { font-family: inherit; cursor: pointer; }
 }
 .hero-sub {
   position: relative;
-  max-width: 640px; margin: 22px auto 0;
-  font-size: 19px; color: var(--text-2); font-weight: 400;
+  max-width: 720px; margin: 28px auto 0;
+  font-size: clamp(18px, 1.7vw, 23px); line-height: 1.5;
+  color: var(--text-2); font-weight: 400;
 }
 .hero-chips {
   position: relative; margin-top: 44px;
@@ -190,20 +195,33 @@ button { font-family: inherit; cursor: pointer; }
 .step-card p { margin-top: 6px; font-size: 14.5px; color: var(--text-2); line-height: 1.5; }
 
 /* 11 analisi: righe alternate testo/visual (stile Apple feature) */
+/* Le undici analisi si impilano scorrendo (js/scroll-stack.js).
+   Tre conseguenze sullo stile, tutte necessarie perché l'effetto regga:
+   - il fondo dev'essere OPACO, altrimenti si vedono in trasparenza le
+     schede sottostanti e la pila diventa illeggibile;
+   - niente transform né transition sull'hover: il transform è scritto
+     a ogni frame dal JS, e una transizione lo farebbe strascicare;
+   - niente gap quando la pila è attiva: la distanza la impone il modulo
+     via margin-bottom, per poterla usare anche nei calcoli.
+   Senza JS, su schermo stretto o con "riduci movimento" la classe
+   .stack-on non viene messa e resta un normale elenco di schede. */
 .an-list { display: flex; flex-direction: column; gap: 18px; max-width: 940px; margin: 0 auto; }
+.an-list.stack-on { gap: 0; }
 .an-row {
   position: relative; overflow: hidden;
   display: flex; align-items: center; gap: 48px;
-  padding: 34px 40px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
-  transition: transform .22s cubic-bezier(.2,.7,.3,1), background .22s, border-color .22s, box-shadow .22s;
+  min-height: 250px;
+  padding: 38px 44px;
+  background: linear-gradient(180deg, #131316 0%, #0c0c0f 100%);
+  border: 1px solid var(--border); border-radius: 26px;
+  box-shadow: 0 26px 60px -22px rgba(0,0,0,0.85);
+  transition: border-color .22s;
 }
-.an-row:nth-child(even) { flex-direction: row-reverse; }
-.an-row:hover {
-  transform: translateY(-2px); background: var(--surface-2);
-  border-color: rgba(10,132,255,0.28);
-  box-shadow: 0 18px 44px -14px rgba(0,0,0,0.55);
-}
+.an-row:hover { border-color: rgba(10,132,255,0.32); }
+/* runway finale: dà alla pila lo spazio per sganciarsi prima della
+   sezione successiva. Senza impilamento è solo spazio sprecato */
+.scroll-stack-end { display: none; }
+.stack-on .scroll-stack-end { display: block; width: 100%; height: 48vh; pointer-events: none; }
 .an-text { flex: 1; min-width: 0; }
 .an-num {
   display: block; margin-bottom: 10px;
