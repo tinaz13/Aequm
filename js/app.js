@@ -624,8 +624,7 @@
       { cells: ["Discretionary qualitative drivers", "Analyst judgement", "heuristics on the data, or a neutral score"] },
       { cells: ["Main division weight, seasonality", "Segment reporting", "neutral value (4–5)"] },
       { cells: ["Committed lines, announced M&A and dividends", "Company press releases", "30% of cash; year-1 expected dividends"] },
-      { cells: ["Peer regression target multiple", "The fitted line, read at the company's growth", "the same line, but held inside the multiple range actually observed among the peers"] },
-      { cells: ["Terminal reinvestment rate", "Perpetual growth divided by terminal ROE", "the same ratio, capped between 0% and 75%"] },
+      { cells: ["Relevance of each valuation method", "A <i>Relevant? yes/no</i> switch the analyst sets by hand", "the same switch, decided by declared rules — and still overridable by hand on every company page"] },
     ]);
 
     box.innerHTML = `
@@ -633,6 +632,7 @@
         <h3>What this model is</h3>
         <div class="card-sub">And, just as importantly, what it is not</div>
         <p class="me-p">Aequm reproduces, step by step, a standard fundamental analysis and equity valuation process: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, liquidity and market quality adjust that rating in notches, and three independent valuation methods — historical multiples, peer regression and DCF — produce three target prices whose average drives the final verdict on a 0–10 scale.</p>
+        <p class="me-p">The formulas are those of the source workbook, cell for cell — the rating thresholds, the WACC build-up, the peer regression, the two terminal values and the way the three target prices are averaged. What the workbook leaves to the analyst is a <i>Relevant? yes/no</i> switch on each method; here that switch is decided by declared rules, and can still be overridden by hand on any company page.</p>
         <p class="me-p">Where the methods contradict each other badly enough that averaging them would be meaningless, the model says so instead of publishing a number: ${(() => {
           let bad = 0, tot = 0;
           for (const t of Object.keys(COMPANIES)) {
@@ -662,7 +662,7 @@
         <ul class="tr-meth">
           <li><b>Estimates are mechanical.</b> The three forecast years are extrapolated from the model's own assumptions, not from analyst consensus. For companies at a turning point they will be wrong.</li>
           <li><b>Financials are as currently reported.</b> Restatements and reclassifications are not point-in-time, so historical multiples can differ from what was observable at the time.</li>
-          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them. The fitted multiple is also held inside the range actually observed among the peers: extrapolating the line past the sample is where a regression starts producing negative or nonsensical values.</li>
+          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them. The fitted line is read wherever the company falls, including outside the cloud of peers — as in the workbook — so when the result stops making sense it is the relevance test that drops it, not a correction to the formula.</li>
           <li><b>A method that disagrees is dropped, not averaged.</b> With three methods, any target more than 75% away from the median is excluded. With two, the DCF is the reference — it is the absolute method, while multiples and peers depend on comparisons that break more easily — and a relative method more than three times away from it is dropped. If what survives is worth more than three times the market price, or less than a third of it, the valuation is declared unreliable rather than published.</li>
           <li><b>The DCF is dropped when its two terminal values disagree</b> by more than a factor of three. Gordon growth and an exit multiple should bracket the same number from two sides; when they do not, their average is a midpoint between two unrelated figures.</li>
           <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks. For banks in particular the DCF still produces a number — deposits are not operating debt, so the enterprise-to-equity bridge is not meaningful — and it should be read as the weakest of the three methods rather than as a fair value.</li>

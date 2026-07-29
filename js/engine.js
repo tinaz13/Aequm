@@ -340,16 +340,14 @@ const Engine = (() => {
         return { slope: 0, intercept: m, targetMult: m, cagr, clamped: false };
       }
       const { slope, intercept } = slopeIntercept(ys, xs);
-      const raw = slope * cagr + intercept;
-      // La retta vale DENTRO la nuvola dei peer, non fuori: se la crescita
-      // attesa della società cade oltre l'intervallo osservato, prolungare la
-      // retta produce multipli negativi o assurdi (e con essi target price da
-      // pochi centesimi o multipli del prezzo). Si riporta quindi il multiplo
-      // dentro il minimo e il massimo effettivamente osservati fra i peer:
-      // è l'estrapolazione, non la regressione, il punto debole del metodo.
+      // Foglio "Profilo di mkt (peer analysis)", riga 23:
+      //   Multiplo target = PENDENZA × CAGR società + INTERCETTA
+      // Nessun vincolo: la retta si legge dove cade la società, anche fuori
+      // dalla nuvola dei peer. Quando il risultato non sta in piedi, il foglio
+      // lo esclude col flag "Rilevante" (riga 30), non correggendo la formula.
+      const targetMult = slope * cagr + intercept;
       const lo = Math.min(...ys), hi = Math.max(...ys);
-      const targetMult = Math.min(Math.max(raw, lo), hi);
-      return { slope, intercept, targetMult, rawMult: raw, cagr, clamped: targetMult !== raw, lo, hi };
+      return { slope, intercept, targetMult, cagr, extrapolated: targetMult < lo || targetMult > hi, lo, hi };
     };
     const regRev    = mkReg("revCagr", "evRev", coCagr.rev, c.mult5.ltmEvRev);
     const regEbitda = mkReg("ebitdaCagr", "evEbitda", coCagr.ebitda, c.mult5.ltmEvEbitda);
@@ -445,14 +443,14 @@ const Engine = (() => {
     const g = d.g;
     const nopatTV = nopat[Y - 1] * (1 + g);
     const terminalROE = netIncome[Y - 1] / equityPath[Y - 1];
-    // Tasso di reinvestimento = g / ROE terminale: quanto dell'utile va
-    // rimesso nell'azienda per sostenere la crescita perpetua. La formula
-    // esplode quando il ROE terminale è piccolo o negativo — con ROE 1% e
-    // g 2% chiederebbe di reinvestire il 200% dell'utile, azzerando o
-    // rendendo negativo il flusso terminale. Si tiene entro [0, 75%]:
-    // oltre, l'ipotesi di crescita perpetua non sta in piedi comunque.
-    const reinvRaw = g / terminalROE;
-    const reinvestment = isNum(reinvRaw) ? Math.min(Math.max(reinvRaw, 0), 0.75) : 0.75;
+    // Foglio "Profilo di mkt (Calcolo DCF)", righe 48-50:
+    //   F48 Terminal ROE            = utile netto anno 10 / patrimonio anno 10
+    //   F49 Tasso di reinvestimento = g / Terminal ROE
+    //   F50 Terminal FCFF           = NOPAT(1+g) × (1 − reinvestimento)
+    // Nessun limite sul reinvestimento: se il ROE terminale è piccolo il
+    // flusso terminale collassa, ed è il flag "Rilevante?" (riga 69) a
+    // scartare la gamba, non un vincolo sulla formula.
+    const reinvestment = g / terminalROE;
     const terminalFCFF = nopatTV * (1 - reinvestment);
     const tvGordon = terminalFCFF / (wacc - g);
     const pvTvGordon = tvGordon / Math.pow(1 + wacc, 11);
@@ -471,8 +469,9 @@ const Engine = (() => {
     const peerMults = (c.peers || []).map(p => p.evEbitda).filter(x => isNum(x) && x > 0);
     const secMult = (isNum(d.sectorEvEbitda) && d.sectorEvEbitda > 0) ? d.sectorEvEbitda
                   : (peerMults.length ? avg(peerMults) : null);
-    let exitM = coMult && secMult ? (coMult + secMult) / 2 : (coMult || secMult || d.exitMultiple);
-    exitM = Math.min(Math.max(exitM, 3), 35);
+    // Foglio DCF, riga 78: =IF(G76="SI"; MEDIA(società; settore); settore)
+    // Anche qui nessun tetto né pavimento sul multiplo.
+    const exitM = coMult && secMult ? (coMult + secMult) / 2 : (coMult || secMult || d.exitMultiple);
     const pvTvExit = (ebitda[Y - 1] * exitM) / Math.pow(1 + wacc, 10);
     const evExit = pvTvExit + dcfValue;
     const eqExit = evExit - bridge;
