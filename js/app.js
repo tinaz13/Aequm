@@ -72,7 +72,7 @@
     tile.style.background = `linear-gradient(135deg, ${c.color1}, ${c.color2})`;
     tile.textContent = t[0];
   }, true);
-  const ratingColorHex = v => v >= 8 ? "#2c5f4f" : v >= 6 ? "#2c5f4f" : v >= 4 ? "#8a5d16" : "#b3352b";
+  const ratingColorHex = v => v >= 8 ? "#30d158" : v >= 6 ? "#0a84ff" : v >= 4 ? "#ff9f0a" : "#ff453a";
 
   // ============================================================
   // Override dell'analista (giudizi manuali + test di rilevanza)
@@ -135,9 +135,9 @@
     const worstCount = Math.min(5, Math.max(0, n - bestCount));
     const bestList = sorted.slice(0, bestCount);                                 // dal migliore
     const worstList = worstCount ? sorted.slice(n - worstCount).reverse() : [];  // dal peggiore
-    const migliori = groupTitle(`Migliori ${bestCount} per ${critLabel}`, "#2c5f4f") + bestList.map(cardHTML).join("");
+    const migliori = groupTitle(`Migliori ${bestCount} per ${critLabel}`, "#30d158") + bestList.map(cardHTML).join("");
     const peggiori = worstCount
-      ? groupTitle(`Peggiori ${worstCount} per ${critLabel}`, "#b3352b") + worstList.map(cardHTML).join("")
+      ? groupTitle(`Peggiori ${worstCount} per ${critLabel}`, "#ff453a") + worstList.map(cardHTML).join("")
       : "";
     grid.innerHTML = featuredDir === "worst" ? (peggiori + migliori) : (migliori + peggiori);
   }
@@ -357,13 +357,13 @@
       const X = i => pL + i * (W - pL - pR) / (c.labels.length - 1);
       const Y = v => pT + (H - pT - pB) * (1 - (v - min) / span);
       let grid = "";
-      for (let k = 0; k <= 3; k++) { const gv = min + span * k / 3, yy = Y(gv); grid += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="rgba(31,35,39,0.14)"/><text x="${pL - 8}" y="${yy + 4}" text-anchor="end" fill="#5f676d" font-size="11">${fmtN(gv, 1)}%</text>`; }
+      for (let k = 0; k <= 3; k++) { const gv = min + span * k / 3, yy = Y(gv); grid += `<line x1="${pL}" y1="${yy}" x2="${W - pR}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/><text x="${pL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="11">${fmtN(gv, 1)}%</text>`; }
       const area = `<polygon points="${X(0)},${Y(min)} ${c.now.map((v, i) => `${X(i)},${Y(v)}`).join(" ")} ${X(c.now.length - 1)},${Y(min)}" fill="url(#curveGrad)"/>`;
       const line = (pts, color, dash) =>
         `<polyline points="${pts.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash ? ' stroke-dasharray="5 4"' : ""}/>` +
         pts.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.4" fill="${color}"/>`).join("");
-      const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" fill="#4a5158" font-size="12" font-weight="600">${l}</text>`).join("");
-      const defs = `<defs><linearGradient id="curveGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c5f4f" stop-opacity="0.26"/><stop offset="1" stop-color="#2c5f4f" stop-opacity="0"/></linearGradient></defs>`;
+      const xlab = c.labels.map((l, i) => `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" fill="#a1a1a6" font-size="12" font-weight="600">${l}</text>`).join("");
+      const defs = `<defs><linearGradient id="curveGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a84ff" stop-opacity="0.26"/><stop offset="1" stop-color="#0a84ff" stop-opacity="0"/></linearGradient></defs>`;
       const vClass = c.verdict === "in irripidimento" ? "pos" : (c.verdict === "in appiattimento" ? "neg" : "muted");
       const chgCell = (n, p) => { const d = (n != null && p != null) ? n - p : null; return d == null ? "" : `<span class="${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "+" : ""}${fmtN(d, 2)}</span>`; };
       const rows = c.labels.map((l, i) =>
@@ -371,10 +371,10 @@
       curveCard = `<div class="card"><h3>Curva dei rendimenti (USA)${info("_curva")}</h3>
         <div class="card-sub"><span>2s10s oggi:</span> <b>${fmtN(c.s2s10_now, 2)} pp</b>${c.s2s10_prev != null ? ` · <span>6 mesi fa:</span> <b>${fmtN(c.s2s10_prev, 2)}</b>` : ""} · <b class="${vClass}">${c.verdict}</b></div>
         <div class="curve-layout">
-          <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${defs}${grid}${xlab}${area}${line(c.prev, "#8e8e93", true)}${line(c.now, "#2c5f4f", false)}</svg>
+          <svg class="curve-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${defs}${grid}${xlab}${area}${line(c.prev, "#8e8e93", true)}${line(c.now, "#0a84ff", false)}</svg>
           <table class="curve-tbl"><thead><tr><th>Scadenza</th><th>oggi</th><th>6 mesi fa</th><th>Δ</th></tr></thead><tbody>${rows}</tbody></table>
         </div>
-        <div class="legend"><span class="li"><span class="sw" style="background:#2c5f4f"></span><span>oggi</span></span><span class="li"><span class="sw" style="background:#6e6e73"></span><span>6 mesi fa</span></span></div></div>`;
+        <div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span><span>oggi</span></span><span class="li"><span class="sw" style="background:#6e6e73"></span><span>6 mesi fa</span></span></div></div>`;
     }
     // ---- regime crescita/inflazione (quadrante) ----
     let regimeCard = "";
@@ -450,7 +450,7 @@
     const every = Math.max(1, Math.round(s.length / 6));
     const labels = s.map((p, i) => (i % every === 0 || i === s.length - 1) ? fmtDay(p.d).replace(/ \d{4}$/, "") : "");
     return lineChart(labels, [
-      { name: "Model — rating 8 and above", data: s.map(p => p.model - 1), color: "#2c5f4f" },
+      { name: "Model — rating 8 and above", data: s.map(p => p.model - 1), color: "#0a84ff" },
       { name: "Universe — equal weight", data: s.map(p => p.bench - 1), color: "#8e8e93" },
     ], { pct: true, aria: "Cumulative return of the model portfolio versus the equal-weight universe" });
   }
@@ -682,52 +682,6 @@
       <p class="macro-credit">Method based on the fundamental analysis and equity valuation process taught in equity research · Not investment advice.</p>`;
   }
 
-  // ============================================================
-  // La scala maestra: il volto dello strumento.
-  // Ogni società è una tacca dove cade il suo rating; il cursore
-  // rosso segna la mediana. Non calcola niente di nuovo — legge i
-  // rating che il motore ha già prodotto.
-  // ============================================================
-  function renderMasterScale() {
-    const host = $("#masterScale");
-    if (!host) return;
-    const list = computeList();
-    const scores = list.map(x => x.s.finalScore).filter(isFinite).sort((a, b) => a - b);
-    if (!scores.length) return;
-    const median = scores[Math.floor(scores.length / 2)];
-
-    // istogramma a passo 0,25 lungo la scala: la densità è il disegno
-    const STEP = 0.25, bins = new Array(Math.ceil(10 / STEP) + 1).fill(0);
-    scores.forEach(v => { bins[Math.round(v / STEP)]++; });
-    const peak = Math.max(...bins);
-    const marks = bins.map((n, i) => n
-      ? `<span class="ms-tick" style="left:${(i * STEP / 10) * 100}%;height:${18 + (n / peak) * 46}px;opacity:${0.28 + (n / peak) * 0.62}"></span>`
-      : "").join("");
-
-    // tacche intere con il numero inciso sotto
-    const ticks = Array.from({ length: 11 }, (_, i) =>
-      `<span class="ms-major" style="left:${i * 10}%"><i></i><b>${i}</b></span>`).join("");
-
-    const BANDS = [[0, 3, "Critical"], [3, 6, "Weak"], [6, 8, "Solid"], [8, 10, "Excellent"]];
-    const bands = BANDS.map(([a, b, label]) =>
-      `<span class="ms-band" style="left:${a * 10}%;width:${(b - a) * 10}%">${label}</span>`).join("");
-
-    const withheld = list.filter(x => !isFinite(x.s.avgTarget)).length;
-    const nt = $("#statNoTarget");
-    if (nt) nt.textContent = String(withheld);
-
-    host.innerHTML = `
-      <div class="ms-readout">
-        <span class="ms-value">${fmtN(median, 1)}</span>
-        <span class="ms-caption">median reading<br>of ${scores.length} companies</span>
-      </div>
-      <div class="ms-axis">
-        <div class="ms-bands">${bands}</div>
-        <div class="ms-field">${marks}<span class="ms-cursor" style="left:${(median / 10) * 100}%"></span></div>
-        <div class="ms-rule">${ticks}</div>
-      </div>`;
-  }
-
   // ---- Navigazione: sidebar a sinistra ----
   const VIEWS = ["landing", "allstocks", "track", "method", "macro", "dashboard"];
   function showView(name) {
@@ -949,7 +903,7 @@
     for (let v = minV; v <= maxV + sc.step * 1e-6; v += sc.step) {
       const yy = y(v), zero = Math.abs(v) < sc.step / 2;
       grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,${zero ? 0.16 : 0.06})"/>` +
-              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#5f676d" font-size="10">${fmtM(v)}</text>`;
+              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="10">${fmtM(v)}</text>`;
     }
     labels.forEach((lb, i) => {
       const cx = padL + groupW * i + groupW / 2;
@@ -960,10 +914,10 @@
         const y0 = y(0), y1 = y(v);
         bars += `<rect x="${x}" y="${Math.min(y0, y1)}" width="${bw - 3}" height="${Math.abs(y0 - y1)}" rx="3" fill="${s.color}" opacity="${opts.estFrom != null && i >= opts.estFrom ? 0.55 : 0.95}"><title>${lb} · ${s.name}: ${fmtM(v)}</title></rect>`;
       });
-      xlab += `<text x="${cx}" y="${H - 6}" text-anchor="middle" fill="#4a5158" font-size="10.5">${lb}</text>`;
+      xlab += `<text x="${cx}" y="${H - 6}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${lb}</text>`;
     });
     const legend = series.map(s => `<span class="li"><span class="sw" style="background:${s.color}"></span>${s.name}</span>`).join("");
-    const estNote = opts.estFrom != null ? `<span class="li"><span class="sw" style="background:rgba(31,35,39,0.28)"></span>${opts.estLabel || "estimate years (translucent)"}</span>` : "";
+    const estNote = opts.estFrom != null ? `<span class="li"><span class="sw" style="background:rgba(255,255,255,0.35)"></span>${opts.estLabel || "estimate years (translucent)"}</span>` : "";
     return `<div class="chart-box"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Bar chart'}">${grid}${bars}${xlab}</svg><div class="legend">${legend}${estNote}</div></div>`;
   }
 
@@ -977,10 +931,10 @@
     let grid = "", xlab = "";
     for (let i = 0; i <= 4; i++) {
       const v = minV + span * i / 4, yy = y(v);
-      grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(31,35,39,0.14)"/>` +
-              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#5f676d" font-size="10">${opts.pct ? fmtP(v, 0) : fmtM(v)}</text>`;
+      grid += `<line x1="${padL}" y1="${yy}" x2="${W - 6}" y2="${yy}" stroke="rgba(255,255,255,0.06)"/>` +
+              `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end" fill="#86868b" font-size="10">${opts.pct ? fmtP(v, 0) : fmtM(v)}</text>`;
     }
-    labels.forEach((lb, i) => { xlab += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#4a5158" font-size="10.5">${lb}</text>`; });
+    labels.forEach((lb, i) => { xlab += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#a1a1a6" font-size="10.5">${lb}</text>`; });
     const paths = series.map(s => {
       const pts = s.data.map((v, i) => isFinite(v) ? `${x(i)},${y(v)}` : null).filter(Boolean);
       const dots = s.data.map((v, i) => isFinite(v) ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.2" fill="${s.color}"><title>${labels[i]} · ${s.name}: ${opts.pct ? fmtP(v) : fmtM(v)}</title></circle>` : "").join("");
@@ -1010,20 +964,20 @@
     let grid = "";
     for (let i = 0; i <= 4; i++) {
       const v = minY + sy * i / 4;
-      grid += `<line x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}" stroke="rgba(31,35,39,0.12)"/>` +
-              `<text x="${x0 - 9}" y="${Y(v) + 4}" text-anchor="end" fill="#5f676d" font-size="11">${fmtN(v, 1)}x</text>`;
+      grid += `<line x1="${x0}" y1="${Y(v)}" x2="${x1}" y2="${Y(v)}" stroke="rgba(255,255,255,0.07)"/>` +
+              `<text x="${x0 - 9}" y="${Y(v) + 4}" text-anchor="end" fill="#86868b" font-size="11">${fmtN(v, 1)}x</text>`;
       const vx = minX + sx * i / 4;
-      grid += `<line x1="${X(vx)}" y1="${y0}" x2="${X(vx)}" y2="${y1}" stroke="rgba(31,35,39,0.08)"/>` +
-              `<text x="${X(vx)}" y="${H - 26}" text-anchor="middle" fill="#5f676d" font-size="11">${fmtP(vx, 0)}</text>`;
+      grid += `<line x1="${X(vx)}" y1="${y0}" x2="${X(vx)}" y2="${y1}" stroke="rgba(255,255,255,0.04)"/>` +
+              `<text x="${X(vx)}" y="${H - 26}" text-anchor="middle" fill="#86868b" font-size="11">${fmtP(vx, 0)}</text>`;
     }
     // etichette degli assi
-    grid += `<text x="${(x0 + x1) / 2}" y="${H - 7}" text-anchor="middle" fill="#4a5158" font-size="11.5" font-weight="600">${opts.xLabel || "Crescita attesa (CAGR)"}</text>`;
-    grid += `<text x="14" y="${(y0 + y1) / 2}" text-anchor="middle" fill="#4a5158" font-size="11.5" font-weight="600" transform="rotate(-90 14 ${(y0 + y1) / 2})">${opts.yLabel || "Multiplo"}</text>`;
+    grid += `<text x="${(x0 + x1) / 2}" y="${H - 7}" text-anchor="middle" fill="#a1a1a6" font-size="11.5" font-weight="600">${opts.xLabel || "Crescita attesa (CAGR)"}</text>`;
+    grid += `<text x="14" y="${(y0 + y1) / 2}" text-anchor="middle" fill="#a1a1a6" font-size="11.5" font-weight="600" transform="rotate(-90 14 ${(y0 + y1) / 2})">${opts.yLabel || "Multiplo"}</text>`;
 
     // retta di regressione confinata nell'area del grafico (clip)
     const clipId = "clip" + Math.random().toString(36).slice(2, 8);
     const line = `<defs><clipPath id="${clipId}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/></clipPath></defs>` +
-      `<line clip-path="url(#${clipId})" x1="${X(minX)}" y1="${Y(reg.intercept + reg.slope * minX)}" x2="${X(maxX)}" y2="${Y(reg.intercept + reg.slope * maxX)}" stroke="#8a5d16" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      `<line clip-path="url(#${clipId})" x1="${X(minX)}" y1="${Y(reg.intercept + reg.slope * minX)}" x2="${X(maxX)}" y2="${Y(reg.intercept + reg.slope * maxX)}" stroke="#5e5ce6" stroke-width="2.2" stroke-dasharray="7 6"/>`;
 
     // punti: peer grigi con etichetta, società in blu evidenziata
     const dots = points.map(p => {
@@ -1032,13 +986,13 @@
       const ly = labelUp ? cy - 12 : cy + 20;
       if (p.main) {
         return `<circle cx="${cx}" cy="${cy}" r="10" fill="rgba(10,132,255,0.25)"/>` +
-          `<circle cx="${cx}" cy="${cy}" r="6" fill="#2c5f4f" stroke="#fff" stroke-width="1.4"><title>${p.name}: ${fmtP(p.x)} · ${fmtN(p.y, 1)}x</title></circle>` +
-          `<text x="${cx}" y="${labelUp ? cy - 16 : cy + 24}" text-anchor="middle" fill="#2c5f4f" font-size="12" font-weight="700">${p.name}</text>`;
+          `<circle cx="${cx}" cy="${cy}" r="6" fill="#0a84ff" stroke="#fff" stroke-width="1.4"><title>${p.name}: ${fmtP(p.x)} · ${fmtN(p.y, 1)}x</title></circle>` +
+          `<text x="${cx}" y="${labelUp ? cy - 16 : cy + 24}" text-anchor="middle" fill="#0a84ff" font-size="12" font-weight="700">${p.name}</text>`;
       }
-      return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="rgba(31,35,39,0.55)"><title>${p.name}: ${fmtP(p.x)} · ${fmtN(p.y, 1)}x</title></circle>` +
-        `<text x="${cx}" y="${ly}" text-anchor="middle" fill="#5f676d" font-size="10">${p.name}</text>`;
+      return `<circle cx="${cx}" cy="${cy}" r="4.5" fill="rgba(255,255,255,0.55)"><title>${p.name}: ${fmtP(p.x)} · ${fmtN(p.y, 1)}x</title></circle>` +
+        `<text x="${cx}" y="${ly}" text-anchor="middle" fill="#86868b" font-size="10">${p.name}</text>`;
     }).join("");
-    const legend = `<div class="legend"><span class="li"><span class="sw" style="background:#2c5f4f"></span>${opts.mainLabel || "Società analizzata"}</span><span class="li"><span class="sw" style="background:rgba(31,35,39,0.55)"></span>Peer</span><span class="li"><span class="sw" style="background:#8a5d16"></span>Retta di regressione</span></div>`;
+    const legend = `<div class="legend"><span class="li"><span class="sw" style="background:#0a84ff"></span>${opts.mainLabel || "Società analizzata"}</span><span class="li"><span class="sw" style="background:rgba(255,255,255,0.55)"></span>Peer</span><span class="li"><span class="sw" style="background:#5e5ce6"></span>Retta di regressione</span></div>`;
     return `<div class="chart-box chart-fill"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria || 'Regressione'}">${grid}${line}${dots}</svg>${legend}</div>`;
   }
 
@@ -1065,7 +1019,7 @@
 
   const scoreColor = (v, max) => {
     const t = v / max;
-    return t >= 0.72 ? "rgba(48,209,88,0.18); color:#2c5f4f" : t >= 0.45 ? "rgba(255,214,10,0.15); color:#8a5d16" : "rgba(255,69,58,0.16); color:#b3352b";
+    return t >= 0.72 ? "rgba(48,209,88,0.18); color:#30d158" : t >= 0.45 ? "rgba(255,214,10,0.15); color:#ffd60a" : "rgba(255,69,58,0.16); color:#ff453a";
   };
   const pill = (txt, v, max) => `<span class="score-pill" style="background:${scoreColor(v, max)}">${txt}</span>`;
 
@@ -1509,7 +1463,7 @@
     ];
     return `
       <div class="verdict">
-        <div class="verdict-score" style="color:${s.color === "green" ? "#2c5f4f" : s.color === "red" ? "#b3352b" : s.color === "orange" ? "#8a5d16" : "#2c5f4f"}">${s.finalLabel}</div>
+        <div class="verdict-score" style="color:${s.color === "green" ? "#30d158" : s.color === "red" ? "#ff453a" : s.color === "orange" ? "#ff9f0a" : "#0a84ff"}">${s.finalLabel}</div>
         <div class="verdict-body">
           <div class="verdict-title">Giudizio finale: ${s.giudizio}</div>
           <div class="verdict-sub">Score complessivo ${fmtN(s.finalScore, 2)}/10 — combina la matrice del rating (business × finanziario) con gli aggiustamenti in notch di liquidità, valutazione qualitativa e quantitativa di mercato.</div>
@@ -1542,8 +1496,8 @@
           <h3>Ricavi ed Ebitda</h3>
           <div class="card-sub">Consuntivi e stime (in milioni)</div>
           ${barChart(D.r.years.map(String), [
-            { name: "Ricavi", data: c.fin.revenues, color: "#2c5f4f" },
-            { name: "Ebitda", data: c.fin.ebitda, color: "#8a5d16" },
+            { name: "Ricavi", data: c.fin.revenues, color: "#0a84ff" },
+            { name: "Ebitda", data: c.fin.ebitda, color: "#5e5ce6" },
           ], { estFrom: 3, aria: "Revenue and Ebitda by year" })}
         </div>
       </div>`;
@@ -1638,11 +1592,11 @@
         ${ce}${sp}${rf}${cred}${mkt}
       </div>
       <div class="grid-2">
-        <div class="card"><h3>Free Cash Flow</h3>${barChart(Y.map(String), [{ name: "FCF", data: r.fcf, color: "#2c5f4f" }], { estFrom: 3 })}</div>
+        <div class="card"><h3>Free Cash Flow</h3>${barChart(Y.map(String), [{ name: "FCF", data: r.fcf, color: "#30d158" }], { estFrom: 3 })}</div>
         <div class="card"><h3>Margini</h3>${lineChart(Y.map(String), [
-          { name: "Ebitda margin", data: r.ebitdaMargin, color: "#8a5d16" },
-          { name: "Ebit margin", data: r.ebitMargin, color: "#2c5f4f" },
-          { name: "Net margin", data: r.niMargin, color: "#2c5f4f" },
+          { name: "Ebitda margin", data: r.ebitdaMargin, color: "#5e5ce6" },
+          { name: "Ebit margin", data: r.ebitMargin, color: "#0a84ff" },
+          { name: "Net margin", data: r.niMargin, color: "#30d158" },
         ], { pct: true })}</div>
       </div>`;
   }
@@ -1724,9 +1678,9 @@
   function secRating(D) {
     const m = D.matrix, bp = D.bp, fp = D.fp;
     const header = `<thead><tr><th>Profilo di business ↓ · Profilo finanziario →</th>${m.cols.map((c, j) =>
-      `<th${j === m.colIdx ? ' style="color:#2c5f4f"' : ""}>${c}</th>`).join("")}</tr></thead>`;
+      `<th${j === m.colIdx ? ' style="color:#0a84ff"' : ""}>${c}</th>`).join("")}</tr></thead>`;
     const body = `<tbody>${m.matrix.map((row, i) =>
-      `<tr><th${i === m.rowIdx ? ' style="color:#2c5f4f"' : ""}>${row.label}${row.min > -Infinity ? ` (da ${row.min},0${row.min === 6 ? " in su" : ` a ${row.min}.9`.replace(".", ",")})` : " (da 1,9 in giù)"}</th>${row.cells.map((cell, j) =>
+      `<tr><th${i === m.rowIdx ? ' style="color:#0a84ff"' : ""}>${row.label}${row.min > -Infinity ? ` (da ${row.min},0${row.min === 6 ? " in su" : ` a ${row.min}.9`.replace(".", ",")})` : " (da 1,9 in giù)"}</th>${row.cells.map((cell, j) =>
         `<td class="${i === m.rowIdx && j === m.colIdx ? "cell-active" : ""}">${cell}</td>`).join("")}</tr>`).join("")}</tbody>`;
     return `
       <div class="card">
@@ -2031,13 +1985,8 @@
       const flat = rows.flat().filter(isFinite);
       const mn = Math.min(...flat), mx = Math.max(...flat);
       const color = v => {
-        // interpolazione fra cursore (#b3352b) e curva tracciata (#2c5f4f),
-        // tenuta bassa perché la cella resta leggibile in inchiostro
         const t = (v - mn) / ((mx - mn) || 1);
-        const r = Math.round(179 + t * (44 - 179));
-        const g = Math.round(53 + t * (95 - 53));
-        const b = Math.round(43 + t * (79 - 43));
-        return `rgba(${r}, ${g}, ${b}, ${(0.10 + t * 0.16).toFixed(3)})`;
+        return `rgba(${Math.round(255 - t * 207)}, ${Math.round(69 + t * 140)}, ${Math.round(58 + t * 30)}, 0.22)`;
       };
       const header = `<thead><tr><th>${rowHead}</th>${colHead.map(h => `<th>${colFmt(h)}</th>`).join("")}</tr></thead>`;
       const body = `<tbody>${rows.map((r, i) =>
@@ -2050,7 +1999,7 @@
         <h3>Discounted Cash Flow</h3>
         <div class="card-sub">Proiezione FCFF a 10 anni scontata al WACC (${fmtP(W.wacc)}) — 3 anni di stima analitica + 7 anni a ipotesi di modello (${cur} mln)</div>
         ${proj}
-        ${barChart(yl, [{ name: "FCFF (stima analitica)", data: d.fcff, color: "#2c5f4f" }], { estFrom: 3, estLabel: "ipotesi di modello (anni 4-10)", aria: "FCFF by year" })}
+        ${barChart(yl, [{ name: "FCFF (stima analitica)", data: d.fcff, color: "#0a84ff" }], { estFrom: 3, estLabel: "ipotesi di modello (anni 4-10)", aria: "FCFF by year" })}
       </div>
       <div class="grid-2">
         <div class="card"><h3>Metodo 1 — Gordon</h3>${gordon}</div>
@@ -2078,7 +2027,6 @@
     // il numero nella fascia del hero è quello vero dei dati caricati
     const stat = $("#statCompanies");
     if (stat) stat.textContent = Object.keys(COMPANIES).length.toLocaleString(LOC());
-    renderMasterScale();
     // sezione da ripristinare dopo un cambio lingua (l'URL gestisce società/vista)
     let restoreSec = null;
     try {
