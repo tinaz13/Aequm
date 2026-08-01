@@ -205,46 +205,38 @@ button { font-family: inherit; cursor: pointer; }
 .home-sub { margin-top: 12px; font-size: 16px; line-height: 1.55; color: var(--text-3); max-width: 66ch; }
 .home-sec-head { max-width: 760px; margin: 104px 0 30px; }
 
-/* Le undici analisi come sequenza continua invece che come schede
-   impilate: una linea verticale le tiene insieme e ogni passo entra
-   scorrendo. Si legge come un percorso — che è quello che il metodo è —
-   e non spezza la pagina in blocchi. */
-/* allineata a sinistra come le intestazioni di sezione: centrata creava
-   uno scalino rispetto al titolo che la introduce */
+/* Le undici analisi su due colonne: in colonna singola occupavano meno
+   di metà larghezza e lasciavano vuota tutta la destra. Il numero porta
+   la sequenza — niente icone, niente riquadri: è un elenco, non una
+   griglia di schede. */
 .an-flow {
-  list-style: none; margin: 0; padding: 4px 0 0; max-width: 860px;
-  position: relative;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(32px, 5vw, 72px); row-gap: 40px;
 }
-/* la linea: sfuma alle estremità, così non taglia di netto */
-.an-flow::before {
-  content: ""; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 1px;
-  background: linear-gradient(180deg, transparent, var(--border-strong) 8%, var(--border-strong) 92%, transparent);
-}
-.an-step { position: relative; display: flex; gap: 26px; padding: 0 0 34px; }
-.an-step:last-child { padding-bottom: 0; }
-.as-dot {
-  position: relative; z-index: 1; flex: 0 0 43px; height: 43px;
-  display: grid; place-items: center; border-radius: 14px;
-  color: var(--blue); background: var(--bg-elev);
-  border: 1px solid rgba(10,132,255,0.22);
-  transition: border-color .3s, box-shadow .3s, color .3s;
-}
-.as-dot svg { width: 21px; height: 21px; }
-.an-step:hover .as-dot {
-  border-color: rgba(10,132,255,0.55);
-}
-.as-body { flex: 1; min-width: 0; padding-top: 2px; }
+.an-step { position: relative; padding-left: 52px; }
+/* il numero fa da àncora, allineato alla prima riga del titolo */
 .as-num {
-  display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.18em;
-  color: var(--text-3); margin-bottom: 5px;
+  position: absolute; left: 0; top: 1px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+  color: var(--text-3); font-variant-numeric: tabular-nums;
+}
+.as-num::after {
+  content: ""; position: absolute; left: 2px; top: 22px; bottom: 0;
+  width: 1px; height: 0;
 }
 .as-body h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
-.as-body p { margin-top: 7px; font-size: 14.5px; line-height: 1.62; color: var(--text-2); max-width: 62ch; }
+.as-body p { margin-top: 8px; font-size: 14.5px; line-height: 1.62; color: var(--text-2); }
+/* l'ultima voce resta sola sulla riga: le si lascia tutta la larghezza,
+   invece di un buco a destra */
+.an-step:last-child { grid-column: 1 / -1; }
+.an-step:last-child .as-body p { max-width: 76ch; }
+@media (max-width: 900px) {
+  .an-flow { grid-template-columns: 1fr; row-gap: 32px; }
+  .an-step:last-child { grid-column: auto; }
+}
 @media (max-width: 640px) {
-  .an-flow::before { left: 17px; }
-  .an-step { gap: 18px; padding-bottom: 28px; }
-  .as-dot { flex-basis: 35px; height: 35px; border-radius: 11px; }
-  .as-dot svg { width: 17px; height: 17px; }
+  .an-step { padding-left: 44px; }
 }
 
 /* griglia di copertura: molte celle piccole, per far vedere l'ampiezza
@@ -268,16 +260,6 @@ button { font-family: inherit; cursor: pointer; }
 .cov h3 { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; }
 .cov p { margin-top: 7px; font-size: 13.5px; line-height: 1.55; color: var(--text-3); }
 
-/* banda di chiusura */
-.home-cta {
-  margin-top: 108px; padding: clamp(44px, 6vw, 72px) clamp(28px, 5vw, 60px);
-  border: 1px solid var(--border); border-radius: 16px;
-  background:
-    radial-gradient(760px 320px at 12% -20%, rgba(10,132,255,0.16), transparent 70%),
-    radial-gradient(620px 300px at 88% 120%, rgba(94,92,230,0.14), transparent 72%),
-    var(--surface);
-}
-.home-cta .hero-cta { margin-top: 32px; }
 
 .home-verdict {
   position: relative; overflow: hidden; margin-top: 90px;
@@ -458,7 +440,7 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .sec, .chip, .hero-title, .hero-sub { animation: none !important; transition: none !important; }
-  .an-step .as-dot, .cov, .sig-card { transition: none !important; }
+  .cov, .sig-card { transition: none !important; }
 }
 
 .card {

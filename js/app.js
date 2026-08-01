@@ -749,7 +749,7 @@
 
   // ---- Reveal on scroll (home): le sezioni si svelano scendendo ----
   (function () {
-    const els = [...document.querySelectorAll("#landing .home-intro, #landing .home-sec-head, #landing .an-step, #landing .cov, #landing .home-verdict, #landing .home-cta")];
+    const els = [...document.querySelectorAll("#landing .home-intro, #landing .home-sec-head, #landing .an-step, #landing .cov, #landing .home-verdict")];
     if (!els.length) return;
     els.forEach(el => el.classList.add("reveal"));
     // le celle della griglia di copertura entrano scaglionate per riga
