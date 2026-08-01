@@ -72,7 +72,7 @@
     "Forzato manualmente su SI": "Manually forced to YES",
     "Forzato manualmente su NO": "Manually forced to NO",
     "Auto: metodo applicabile": "Auto: method applicable",
-    "Valutazione di mercato — prospetto di sintesi": "Market valuation — summary",
+    "Valutazione di mercato · prospetto di sintesi": "Market valuation · summary",
     "Media dei tre metodi di valutazione": "Average of the three valuation methods",
     "Valore target medio dell'azione": "Average target value per share",
     "Score della rating matrix": "Rating matrix score",
@@ -147,7 +147,7 @@
     "Media dei punteggi × 6/7, come nel modello. Determina la riga della matrice del rating.":
       "Average of the scores × 6/7, as in the model. Sets the row of the rating matrix.",
     "Dieci criteri qualitativi: i valori proposti sono stimati automaticamente dai dati —":
-      "Ten qualitative criteria: the proposed values are automatically estimated from the data —",
+      "Ten qualitative criteria: the proposed values are automatically estimated from the data.",
     "modificali con i menu": "edit them with the menus",
     "modificale con i menu": "edit them with the menus",
     "per inserire il tuo giudizio (scala 0-7, situazione competitiva e barriere 0-11)":
@@ -234,9 +234,9 @@
     "Evitare l'investimento (liquidità critica)": "Avoid the investment (critical liquidity)",
 
     // -- QUALITATIVO --
-    "Profilo di mercato — valutazione qualitativa": "Market profile — qualitative assessment",
+    "Profilo di mercato · valutazione qualitativa": "Market profile · qualitative assessment",
     "Dodici domande sul titolo (Σ risposte ÷ 3 = notch sul rating): le risposte proposte sono automatiche —":
-      "Twelve questions on the stock (Σ answers ÷ 3 = notch on the rating): the proposed answers are automatic —",
+      "Twelve questions on the stock (Σ answers ÷ 3 = notch on the rating): the proposed answers are automatic.",
     "Il fondatore ha almeno il 5% della società?": "Does the founder hold at least 5% of the company?",
     "Il ROE medio degli ultimi 3 anni è superiore al 15%?": "Is the average ROE of the last 3 years above 15%?",
     "La cash conversion della società è soddisfacente?": "Is the company's cash conversion satisfactory?",
@@ -256,8 +256,8 @@
     // -- PEER --
     "Regressione tra multipli prospettici e crescita attesa dei peer: il multiplo target della società deriva dalla retta (pendenza × CAGR + intercetta)":
       "Regression between forward multiples and expected peer growth: the company's target multiple comes from the line (slope × CAGR + intercept)",
-    "Retta di regressione — EV/Ebitda vs crescita": "Regression line — EV/Ebitda vs growth",
-    "Retta di regressione — EV/Ebitda vs crescita Ebitda": "Regression line — EV/Ebitda vs Ebitda growth",
+    "Retta di regressione · EV/Ebitda vs crescita": "Regression line · EV/Ebitda vs growth",
+    "Retta di regressione · EV/Ebitda vs crescita Ebitda": "Regression line · EV/Ebitda vs Ebitda growth",
     "Dai multipli target al prezzo": "From target multiples to price",
     "Regressione EV/Ebitda vs crescita Ebitda": "EV/Ebitda regression vs Ebitda growth",
     "Regressione": "Regression",
@@ -286,10 +286,10 @@
     "Tasso di sconto applicato ai flussi di cassa del DCF.": "Discount rate applied to the DCF cash flows.",
 
     // -- DCF --
-    "Terminal Value — formula di Gordon": "Terminal Value — Gordon formula",
-    "Terminal Value — exit a 10 anni": "Terminal Value — exit at year 10",
-    "Metodo 1 — Gordon": "Method 1 — Gordon",
-    "Metodo 2 — Exit multiple": "Method 2 — Exit multiple",
+    "Terminal Value · formula di Gordon": "Terminal Value · Gordon formula",
+    "Terminal Value · exit a 10 anni": "Terminal Value · exit at year 10",
+    "Metodo 1 · Gordon": "Method 1 · Gordon",
+    "Metodo 2 · Exit multiple": "Method 2 · Exit multiple",
     "NOPAT per Terminal Value": "NOPAT for Terminal Value",
     "Ebitda atteso a fine periodo": "Expected Ebitda at end of period",
     "Valore attuale dell'EV": "Present value of EV",
@@ -298,8 +298,8 @@
     "Valore intrinseco dell'azione": "Intrinsic value per share",
     "+ DCF dei flussi 1-10": "+ DCF of flows 1-10",
     "− Posizione Finanziaria Netta": "− Net financial position",
-    "Sensitivity — WACC × multiplo di uscita": "Sensitivity — WACC × exit multiple",
-    "E se… — sensitività interattiva": "What if… — interactive sensitivity",
+    "Sensitivity · WACC × multiplo di uscita": "Sensitivity · WACC × exit multiple",
+    "E se… · sensitività interattiva": "What if… · interactive sensitivity",
     "Muovi le ipotesi e osserva come cambiano fair value e upside. I valori di partenza sono quelli del modello.":
       "Move the assumptions and watch fair value and upside change. The starting values are the model's.",
     "Crescita perpetua (g)": "Perpetual growth (g)",
@@ -473,12 +473,12 @@
     // spiegazioni dei "?" della vista Macro
     "L'economia si muove in cicli: espansione (crescita), picco (surriscaldamento e stretta monetaria), contrazione (recessione), ripresa (ripartenza). Nessun indicatore da solo basta: la lancetta combina i segnali qui sotto con regole semplici e dichiarate.":
       "The economy moves in cycles: expansion (growth), peak (overheating and monetary tightening), contraction (recession), recovery (restart). No single indicator is enough: the gauge combines the signals below with simple, declared rules.",
-    "Differenza tra il rendimento del Treasury a 10 anni e quello a 3 mesi. Normalmente è positiva (prestare a lungo rende di più); quando diventa negativa — curva invertita — storicamente ha anticipato quasi tutte le recessioni USA di 6-18 mesi.":
-      "Difference between the 10-year and 3-month Treasury yields. Normally positive (lending longer pays more); when it turns negative — inverted curve — it has historically anticipated almost every US recession by 6-18 months.",
+    "Differenza tra il rendimento del Treasury a 10 anni e quello a 3 mesi. Normalmente è positiva (prestare a lungo rende di più); quando diventa negativa (curva invertita) storicamente ha anticipato quasi tutte le recessioni USA di 6-18 mesi.":
+      "Difference between the 10-year and 3-month Treasury yields. Normally positive (lending longer pays more); when it turns negative (inverted curve) it has historically anticipated almost every US recession by 6-18 months.",
     "Indicatore di recessione in tempo reale: confronta la media a 3 mesi del tasso di disoccupazione col suo minimo degli ultimi 12 mesi. Quando sale di +0,50 punti, storicamente una recessione è già iniziata.":
       "Real-time recession indicator: compares the 3-month average unemployment rate with its low over the past 12 months. When it rises by +0.50 points, a recession has historically already begun.",
     "Variazione dei prezzi al consumo rispetto a un anno fa. Sopra l'obiettivo Fed (2%) e in salita costringe la banca centrale a tenere i tassi alti, e tassi alti comprimono i multipli azionari.":
-      "Change in consumer prices versus a year ago. Above the Fed's 2% target and rising, it forces the central bank to keep rates high — and high rates compress equity multiples.",
+      "Change in consumer prices versus a year ago. Above the Fed's 2% target and rising, it forces the central bank to keep rates high, and high rates compress equity multiples.",
     "Il tasso di riferimento della banca centrale USA. In taglio = politica espansiva (sostiene economia e multipli); in rialzo = restrittiva; ferma = attesa dei dati.":
       "The US central bank's policy rate. Cutting = expansionary (supports the economy and multiples); hiking = restrictive; on hold = waiting for data.",
     "Extra-rendimento che il mercato chiede alle obbligazioni più rischiose rispetto ai Treasury. È il termometro dello stress finanziario: si allarga quando il mercato del credito vede guai, spesso prima dell'azionario.":
@@ -548,16 +548,16 @@
       "The macro picture reads on two axes: is growth accelerating or braking? is inflation rising or falling? The four combinations are different regimes, and they have historically rewarded different assets. Here growth = industrial production YoY, inflation = CPI YoY, direction vs 6 months ago.",
     "Il macro si gioca su quattro tavoli collegati: azioni, tassi, valute e commodity. Ogni storia macro (inflazione, Fed, petrolio…) si riflette in tutti e quattro: guardarli insieme dice se la narrativa è coerente.":
       "Macro plays out on four connected tables: equities, rates, FX and commodities. Every macro story (inflation, the Fed, oil…) reflects across all four: watching them together tells you whether the narrative is consistent.",
-    "Quante nuove costruzioni sono state autorizzate: l'edilizia è il settore più sensibile ai tassi, quindi reagisce per prima — anticipatore classico.":
-      "How many new constructions were authorized: housing is the most rate-sensitive sector, so it reacts first — a classic leading indicator.",
+    "Quante nuove costruzioni sono state autorizzate: l'edilizia è il settore più sensibile ai tassi, quindi reagisce per prima: è l'anticipatore classico.":
+      "How many new constructions were authorized: housing is the most rate-sensitive sector, so it reacts first: the classic leading indicator.",
     "Nuove richieste settimanali di sussidio: il termometro più rapido del mercato del lavoro. Se salgono per settimane, il lavoro si sta raffreddando.":
       "Weekly new unemployment claims: the fastest thermometer of the labor market. If they rise for weeks, the job market is cooling.",
     "Sondaggio dell'Università del Michigan: consumatori pessimisti oggi tendono a consumare meno domani.":
       "University of Michigan survey: pessimistic consumers today tend to spend less tomorrow.",
     "L'output di fabbriche, miniere e utility: fotografa il ciclo mentre accade (coincidente).":
       "The output of factories, mines and utilities: it photographs the cycle as it happens (coincident).",
-    "Entra ovunque — edilizia, reti, elettronica: la sua domanda riflette l'economia mondiale, per questo lo chiamano \"Dr. Copper\".":
-      "It goes into everything — construction, grids, electronics: its demand mirrors the world economy, which is why it's called \"Dr. Copper\".",
+    "Entra ovunque, in edilizia, reti ed elettronica: la sua domanda riflette l'economia mondiale, per questo lo chiamano \"Dr. Copper\".":
+      "It goes into everything, from construction to grids to electronics: its demand mirrors the world economy, which is why it's called \"Dr. Copper\".",
     "L'inflazione media che il mercato obbligazionario si aspetta per i prossimi 10 anni (breakeven dei TIPS). Se sale, il lavoro della Fed non è finito.":
       "The average inflation the bond market expects over the next 10 years (TIPS breakeven). If it rises, the Fed's job isn't done.",
     "L'indice azionario guida del mondo: sconta crescita degli utili e livello dei tassi.":
@@ -569,12 +569,12 @@
     "L'energia è il collegamento più diretto tra geopolitica e inflazione.":
       "Energy is the most direct link between geopolitics and inflation.",
     // playbook per regime
-    "Crescita senza pressioni sui prezzi: storicamente il regime migliore per le azioni — la banca centrale può stare ferma e i multipli respirano.":
-      "Growth without price pressures: historically the best regime for equities — the central bank can stay put and multiples breathe.",
+    "Crescita senza pressioni sui prezzi: storicamente il regime migliore per le azioni, perché la banca centrale può stare ferma e i multipli respirano.":
+      "Growth without price pressures: historically the best regime for equities, because the central bank can stay put and multiples breathe.",
     "Crescita con inflazione in salita: la banca centrale è costretta alla stretta. Storicamente reggono meglio ciclici e commodity, mentre i multipli si comprimono.":
       "Growth with rising inflation: the central bank is forced to tighten. Cyclicals and commodities have historically held up best, while multiples compress.",
     "Crescita che frena con inflazione alta: il regime peggiore, azioni e obbligazioni soffrono insieme. Storicamente contano energia, pricing power e cassa.":
-      "Braking growth with high inflation: the worst regime — equities and bonds suffer together. Historically what matters is energy, pricing power and cash.",
+      "Braking growth with high inflation: the worst regime, with equities and bonds suffering together. Historically what matters is energy, pricing power and cash.",
     "Crescita e inflazione in discesa: spazio per tagli dei tassi. Le obbligazioni ne beneficiano; per le azioni dipende da quanto l'atterraggio è morbido.":
       "Growth and inflation falling: room for rate cuts. Bonds benefit; for equities it depends on how soft the landing is.",
     "Struttura ispirata al framework di": "Structure inspired by the framework of",
@@ -609,29 +609,29 @@
     [/^sotto 4pp = credito tranquillo; oltre 5,5pp = stress(?: · 6 mesi fa: (.+))?$/,
       function (m, a) { return "below 4pp = calm credit; above 5.5pp = stress" + (a ? " · 6 months ago: " + a : ""); }],
     [/ · (ferma|taglio|rialzo)$/, function (m, a) { return " · " + ({ ferma: "on hold", taglio: "cutting", rialzo: "hiking" })[a]; }],
-    [/^(.+) — classificazione euristica dai segnali qui sotto, non una previsione\.$/,
-      function (m, a) { return tp(a) + " — heuristic classification from the signals below, not a forecast."; }],
+    [/^(.+)\. Classificazione euristica dai segnali qui sotto, non una previsione\.$/,
+      function (m, a) { return tp(a) + ". Heuristic classification from the signals below, not a forecast."; }],
     // matrice del rating: fasce con intervalli, medie e totale notch (numeri dinamici)
     [/^(.+?) \(da (\d+),0 in su\)$/, function (m, a, b) { return tp(a) + " (from " + b + ".0 up)"; }],
     [/^(.+?) \(da (\d+),0 a (\d+),9\)$/, function (m, a, b, c) { return tp(a) + " (from " + b + ".0 to " + c + ".9)"; }],
     [/^(.+?) \(da 1,9 in giù\)$/, function (m, a) { return tp(a) + " (1.9 and below)"; }],
-    [/^Media ribilanciata: (.+?) — (.+)$/, function (m, a, b) { return "Rebalanced average: " + a + " — " + tp(b); }],
-    [/^Media: (.+?) — (.+)$/, function (m, a, b) { return "Average: " + a + " — " + tp(b); }],
+    [/^Media ribilanciata: (.+?) · (.+)$/, function (m, a, b) { return "Rebalanced average: " + a + " · " + tp(b); }],
+    [/^Media: (.+?) · (.+)$/, function (m, a, b) { return "Average: " + a + " · " + tp(b); }],
     [/^Totale ([+\-−]?[\d.,]+) → ([+\-−]?[\d.,]+) notch$/, function (m, a, b) { return "Total " + a + " → " + b + " notches"; }],
-    [/^(.+?) — upgrade sullo score: ([+\-−]?[\d.,]+) notch$/, function (m, a, b) { return tp(a) + " — score upgrade: " + b + (b === "+1" || b === "-1" || b === "1" ? " notch" : " notches"); }],
+    [/^(.+?) · upgrade sullo score: ([+\-−]?[\d.,]+) notch$/, function (m, a, b) { return tp(a) + " · score upgrade: " + b + (b === "+1" || b === "-1" || b === "1" ? " notch" : " notches"); }],
     [/^(.+) vs prezzo$/, function (m, a) { return a + " vs price"; }],
     [/^Giudizio finale: (.+)$/, function (m, a) { return "Final rating: " + tp(a); }],
-    [/^Auto: escluso — (.+)$/, function (m, a) { return "Auto: excluded — " + tp(a); }],
+    [/^Auto: escluso: (.+)$/, function (m, a) { return "Auto: excluded: " + tp(a); }],
     [/^Media dei tre metodi di valutazione \(dati in milioni di (.+)\)$/, function (m, a) { return "Average of the three valuation methods (data in millions of " + a + ")"; }],
     [/^Prossimi 12-18 mesi \((.+) mln\)$/, function (m, a) { return "Next 12-18 months (" + a + " mln)"; }],
     [/^Proiezione FCFF a 10 anni scontata al WACC \((.+?)\) — 3 anni di stima analitica \+ 7 anni a ipotesi di modello \((.+?)\)$/,
-      function (m, a, b) { return "10-year FCFF projection discounted at WACC (" + a + ") — 3 analytical years + 7 model-assumption years (" + b + ")"; }],
+      function (m, a, b) { return "10-year FCFF projection discounted at WACC (" + a + "), 3 analytical years plus 7 model assumption years (" + b + ")"; }],
     [/^Incrocio tra profilo di business \((.+?)\) e profilo finanziario \((.+?)\)$/,
       function (m, a, b) { return "Intersection of business profile (" + tpTail(a) + ") and financial profile (" + tpTail(b) + ")"; }],
-    [/^Score complessivo (.+?)\/10 — combina la matrice del rating \(business × finanziario\) con gli aggiustamenti in notch di liquidità, valutazione qualitativa e quantitativa di mercato\.$/,
-      function (m, a) { return "Overall score " + a + "/10 — combines the rating matrix (business × financial) with the notch adjustments for liquidity, qualitative and quantitative market assessment."; }],
-    [/^Conto economico, stato patrimoniale e rendiconto riclassificati — consuntivi e stime \(colonne "E" = stime, in (.+?) mln\)$/,
-      function (m, a) { return "Reclassified income statement, balance sheet and cash flow — actuals and estimates (columns \"E\" = estimates, in " + a + " mln)"; }],
+    [/^Score complessivo (.+?)\/10. Combina la matrice del rating \(business × finanziario\) con gli aggiustamenti in notch di liquidità, valutazione qualitativa e quantitativa di mercato\.$/,
+      function (m, a) { return "Overall score " + a + "/10. Combines the rating matrix (business × financial) with the notch adjustments for liquidity, qualitative and quantitative market assessment."; }],
+    [/^Conto economico, stato patrimoniale e rendiconto riclassificati, consuntivi e stime \(colonne "E" = stime, in (.+?) mln\)$/,
+      function (m, a) { return "Reclassified income statement, balance sheet and cash flow, actuals and estimates (columns \"E\" = estimates, in " + a + " mln)"; }],
     [/^growth stock \(CAGR atteso (.+?)%\): i multipli storici sono fuorvianti$/,
       function (m, a) { return "growth stock (expected CAGR " + a + "%): historical multiples are misleading"; }],
     [/^comparabili insufficienti \((\d+) peer\)$/, function (m, a) { return "insufficient comparables (" + a + " peers)"; }],
@@ -643,9 +643,9 @@
     [/^incoerente con il DCF \((.+?)\): con due soli metodi non è mediabile$/,
       function (m, a) { return "inconsistent with the DCF (" + a + " above it): with only two methods it cannot be averaged"; }],
     [/^de-rating strutturale: (.+?) corrente (.+?) vs media storica (.+?) — mean reversion fuorviante$/,
-      function (m, a, b, c) { return "structural de-rating: current " + a + " " + b + " vs historical average " + c + " — mean reversion misleading"; }],
+      function (m, a, b, c) { return "structural de-rating: current " + a + " " + b + " vs historical average " + c + ": mean reversion is misleading"; }],
     [/^de-rating specifico: EV\/Ebitda corrente (.+?) vs (.+?) implicito dalla retta dei peer — confronto fuorviante$/,
-      function (m, a, b) { return "company-specific de-rating: current EV/Ebitda " + a + " vs " + b + " implied by the peer regression line — comparison misleading"; }],
+      function (m, a, b) { return "company-specific de-rating: current EV/Ebitda " + a + " vs " + b + " implied by the peer regression line: the comparison is misleading"; }],
     // prefisso (non ancorato in coda): traduce l'inizio, lascia l'eventuale " · <b>…</b>" successivo
     [/^Sette metriche quantitative \(media dei tre esercizi consuntivi\) valutate sulle soglie del modello · score 0-6/,
       "Seven quantitative metrics (average of the three actual years) assessed on the model thresholds · score 0-6"],
@@ -664,8 +664,8 @@
     [/^Giudizio (.+)$/, function (m, a) { return "Judgement " + tp(a); }]
   ];
 
-  // traduce una coda tipo "3,45 — Buono" mantenendo il numero e traducendo il giudizio
-  function tpTail(s) { return s.replace(/ — (.+)$/, function (m, w) { return " — " + tp(w); }); }
+  // traduce una coda tipo "3,45 · Buono" mantenendo il numero e traducendo il giudizio
+  function tpTail(s) { return s.replace(/ · (.+)$/, function (m, w) { return " · " + tp(w); }); }
 
   // traduce una singola stringa (frase)
   function tp(s) {
