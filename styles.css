@@ -227,13 +227,12 @@ button { font-family: inherit; cursor: pointer; }
 }
 .as-body h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
 .as-body p { margin-top: 8px; font-size: 14.5px; line-height: 1.62; color: var(--text-2); }
-/* l'ultima voce resta sola sulla riga: le si lascia tutta la larghezza,
-   invece di un buco a destra */
-.an-step:last-child { grid-column: 1 / -1; }
-.an-step:last-child .as-body p { max-width: 76ch; }
+/* l'undicesima voce resta sola sull'ultima riga: prima le si dava tutta la
+   larghezza, ma un paragrafo lungo il doppio degli altri sembrava un blocco
+   diverso invece dell'ultimo di un elenco. Meglio il buco a destra: la voce
+   resta nella colonna, in linea con le altre dieci. */
 @media (max-width: 900px) {
   .an-flow { grid-template-columns: 1fr; row-gap: 32px; }
-  .an-step:last-child { grid-column: auto; }
 }
 @media (max-width: 640px) {
   .an-step { padding-left: 44px; }
@@ -871,27 +870,20 @@ h3 .info { margin-left: 8px; }
 .sc-ends i { font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
 .sc-now { color: var(--text-2); font-weight: 600; }
 
-/* ============ Vista Metodo ============ */
-.me-p { font-size: 14.5px; line-height: 1.68; color: var(--text-2); margin: 0 0 13px; }
-.me-p:last-of-type { margin-bottom: 0; }
-.me-p b { color: var(--text); }
-.me-note {
+.me-note-ev {
   margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-2);
   padding: 13px 15px; background: rgba(255,159,10,0.07);
   border: 1px solid rgba(255,159,10,0.35); border-radius: 12px;
 }
-.me-note b { color: var(--text); }
-#methodBody code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em;
-  background: rgba(255,255,255,0.07); padding: 1px 6px; border-radius: 5px; color: var(--text-2);
-}
-.me-link {
-  margin-top: 18px; background: rgba(10,132,255,0.12); border: 1px solid rgba(10,132,255,0.3);
-  color: var(--blue); font-size: 13.5px; font-weight: 700; padding: 9px 16px;
-  border-radius: 10px; cursor: pointer; transition: background .2s, border-color .2s;
-}
-.me-link:hover { background: rgba(10,132,255,0.2); border-color: rgba(10,132,255,0.5); }
 
+.m-meas { color: var(--text); font-variant-numeric: tabular-nums; }
+.m-note { color: var(--text-3); font-style: normal; font-size: 11.5px; }
+.m-sep { color: var(--text-3); }
+.tp-card .seg-mini { margin-top: 10px; }
+.tp-off { opacity: 0.45; }
+.q-meas { font-size: 12.5px; color: var(--text-2); }
+.meter-off .m-label b { color: var(--text-2) !important; }
+.meter-off .m-val { font-size: 11.5px; color: var(--text-3); }
 
 /* recap "La lettura di oggi" */
 .playbook { border-width: 1px; position: relative; overflow: hidden; }

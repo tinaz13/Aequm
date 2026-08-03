@@ -98,7 +98,14 @@
     _listCache = null;
   }
 
-  const computeList = () => _listCache || (_listCache = getTickers().map(t => ({ t, c: COMPANIES[t], s: Engine.computeAll(COMPANIES[t], getOv(t)).synth })));
+  const computeList = () => _listCache || (_listCache = getTickers().map(t => {
+    const R = Engine.computeAll(COMPANIES[t], getOv(t));
+    const f = COMPANIES[t].fin;
+    // CAGR atteso dei ricavi: è la stessa misura con cui il motore dichiara
+    // "growth stock" nel test di rilevanza dei multipli storici
+    const g = Math.pow(f.revenues[5] / f.revenues[3], 1 / 2) - 1;
+    return { t, c: COMPANIES[t], s: R.synth, bp: R.bp.media, g };
+  }));
   const sortBy = (list, criterion) => {
     const arr = list.slice();
     if (criterion === "upside") arr.sort((a, b) => b.s.avgUp - a.s.avgUp);
@@ -152,6 +159,12 @@
     if (q) list = list.filter(x =>
       x.t.toLowerCase().includes(q) || x.c.name.toLowerCase().includes(q) || (x.c.sector || "").toLowerCase().includes(q));
     if (allScope === "watchlist") list = list.filter(x => WATCH.has(x.t));   // solo preferiti ★
+    // Screening delle growth stock (slide 65 del profilo finanziario): queste
+    // società hanno quasi sempre un profilo finanziario debole perché sono in
+    // perdita, e questo abbassa il rating senza che l'investimento sia da
+    // scartare. Il metodo dice dove guardare: fra le società a forte crescita,
+    // quelle con un profilo di BUSINESS da "Stabile" in su, cioè 4,0 o oltre.
+    if (allScope === "growth") list = list.filter(x => x.g > 0.25 && x.bp >= 4.0);
     const fr = numFilt.rating, fu = numFilt.upside;
     if (fr.val != null) list = list.filter(x =>
       fr.op === "ge" ? x.s.finalScore >= fr.val : x.s.finalScore <= fr.val);
@@ -162,6 +175,8 @@
     const noMedal = allSort === "az";
     const emptyMsg = allScope === "watchlist" && !WATCH.size
       ? "La tua watchlist è vuota.<br>Tocca la stella ☆ su un'azienda per salvarla qui."
+      : allScope === "growth"
+      ? "Nessuna società a forte crescita con un profilo di business da «Stabile» in su."
       : "Nessuna azienda trovata.";
     grid.innerHTML = list.length
       ? list.map((x, i) => cardHTML(x, i + 1, noMedal)).join("")
@@ -595,102 +610,14 @@
     </div>`;
   }
 
-  // ============================================================
-  // Vista METODO — che cosa calcola il modello, con quali dati e
-  // con quali approssimazioni. È la pagina che rende verificabile
-  // tutto il resto: i limiti sono dichiarati, non nascosti.
-  // ============================================================
-  function renderMethod() {
-    const box = $("#methodBody");
-    if (!box) return;
-    const upd = $("#methodUpd");
-    const gen = window.TQ_DATA && window.TQ_DATA.generatedAt ? new Date(window.TQ_DATA.generatedAt) : null;
-    if (upd) upd.textContent = gen ? "data updated " + gen.toLocaleDateString(LOC()) : "";
-
-    const src = tbl(["Input", "Source", "Refresh"], [
-      { cells: ["Financial statements, prices, shares outstanding", "Yahoo Finance (<code>build/yahoo.py</code>)", "every day, 08:30"] },
-      { cells: ["Risk-free rate (10Y Treasury)", "FRED, St. Louis Fed", "every day"] },
-      { cells: ["Macro indicators and cycle phase", "FRED, St. Louis Fed (<code>build/macro.py</code>)", "every day"] },
-      { cells: ["Sector betas, ERP, country risk premium", "Damodaran, stored in <code>build/market_params.json</code>", "manual, when Damodaran publishes"] },
-      { cells: ["Company logos", "Wikidata (<code>build/wikilogos.py</code>)", "only for new companies"] },
-      { cells: ["Model track record", "the model itself (<code>build/track.js</code>)", "one snapshot per day"] },
-    ]);
-
-    const approx = tbl(["Model input", "What the method calls for", "What is actually used"], [
-      { cells: ["Historical NTM multiples", "Forward multiple averages (Tikr)", "EV(t) over realised metric (t+1)"] },
-      { cells: ["Sector beta, D/E, tax rate", "Damodaran, Betas by Industry", "company beta and its own D/E"] },
-      { cells: ["Equity and country risk premium", "Damodaran, monthly", "constants: ERP 4.6%, CRP by country"] },
-      { cells: ["Sector EV/Ebitda for the exit multiple", "Damodaran", "peer average within the dataset"] },
-      { cells: ["Discretionary qualitative drivers", "Analyst judgement", "heuristics on the data, or a neutral score"] },
-      { cells: ["Main division weight, seasonality", "Segment reporting", "neutral value, 4 or 5"] },
-      { cells: ["Committed lines, announced M&A and dividends", "Company press releases", "30% of cash; year-1 expected dividends"] },
-      { cells: ["Relevance of each valuation method", "A <i>Relevant? yes/no</i> switch the analyst sets by hand", "the same switch, decided by declared rules, and still overridable by hand on every company page"] },
-    ]);
-
-    box.innerHTML = `
-      <div class="card">
-        <h3>What this model is</h3>
-        <div class="card-sub">And, just as importantly, what it is not</div>
-        <p class="me-p">Aequm reproduces, step by step, a standard fundamental analysis and equity valuation process: financial statements are restated, the business and financial profiles are scored and crossed into a rating matrix, liquidity and market quality adjust that rating in notches, and three independent valuation methods (historical multiples, peer regression and DCF) produce three target prices whose average drives the final verdict on a scale from 0 to 10.</p>
-        <p class="me-p">The formulas are those of the source workbook, cell for cell: the rating thresholds, the WACC build up, the peer regression, the two terminal values and the way the three target prices are averaged. What the workbook leaves to the analyst is a <i>Relevant? yes/no</i> switch on each method; here that switch is decided by declared rules, and can still be overridden by hand on any company page.</p>
-        <p class="me-p">Where the methods contradict each other badly enough that averaging them would be meaningless, the model says so instead of publishing a number: ${(() => {
-          let bad = 0, tot = 0;
-          for (const t of Object.keys(COMPANIES)) {
-            tot++;
-            try { if (!isFinite(Engine.computeAll(COMPANIES[t], {}).synth.avgTarget)) bad++; } catch (e) { bad++; }
-          }
-          return `${bad} of the ${tot} companies currently carry no target price for that reason`;
-        })()}.</p>
-        <p class="me-p">It is a <b>rules-based model, not a recommendation</b>. Every number below comes from a published formula applied to public data. Where the method calls for an input that is not machine-readable, an approximation is used, and every one of them is listed on this page rather than buried in the code.</p>
-      </div>
-
-      <div class="card">
-        <h3>Data and refresh cadence</h3>
-        <div class="card-sub">The site recomputes itself from source data every morning; nothing on it is entered by hand</div>
-        ${src}
-        <p class="me-note">Yahoo Finance is not an official API. When a company fails to download, the pipeline <b>keeps the previous values</b> instead of deleting them: in the worst case a company is stale, never blank or invented.</p>
-      </div>
-
-      <div class="card">
-        <h3>Declared approximations</h3>
-        <div class="card-sub">Where the model departs from the textbook method, and why</div>
-        ${approx}
-      </div>
-
-      <div class="card">
-        <h3>Known limitations</h3>
-        <ul class="tr-meth">
-          <li><b>Estimates are mechanical.</b> The three forecast years are extrapolated from the model's own assumptions, not from analyst consensus. For companies at a turning point they will be wrong.</li>
-          <li><b>Financials are as currently reported.</b> Restatements and reclassifications are not point-in-time, so historical multiples can differ from what was observable at the time.</li>
-          <li><b>Peer groups are sector-based</b>, built inside the covered universe. For conglomerates and unusual business models the comparables are weak, and the peer regression is excluded automatically when there are too few of them. The fitted line is read wherever the company falls, including outside the cloud of peers, as in the workbook, so when the result stops making sense it is the relevance test that drops it, not a correction to the formula.</li>
-          <li><b>A method that disagrees is dropped, not averaged.</b> With three methods, any target more than 75% away from the median is excluded. With two, the DCF is the reference: it is the absolute method, while multiples and peers depend on comparisons that break more easily, and a relative method more than three times away from it is dropped. If what survives is worth more than three times the market price, or less than a third of it, the valuation is declared unreliable rather than published.</li>
-          <li><b>The DCF is dropped when its two terminal values disagree</b> by more than a factor of three. Gordon growth and an exit multiple should bracket the same number from two sides; when they do not, their average is a midpoint between two unrelated figures.</li>
-          <li><b>Financials and utilities</b> do not fit an EV/Ebitda and FCFF framework well; their ratings lean more on the qualitative and liquidity blocks. For banks in particular the DCF still produces a number, because deposits are not operating debt, so the enterprise to equity bridge is not meaningful, and it should be read as the weakest of the three methods rather than as a fair value.</li>
-          <li><b>Currency.</b> Statements are converted where needed, but returns and target prices are expressed in the listing currency, with no FX hedging assumption.</li>
-          <li><b>No dividends in the returns.</b> The track record measures price calls, not total return.</li>
-          <li><b>Coverage is ${Object.keys(COMPANIES).length} companies</b>, mostly US large caps plus European blue chips: results do not generalise to small caps or emerging markets.</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <h3>How performance is judged</h3>
-        <div class="card-sub">The model grades itself in public, on the Track record page</div>
-        <p class="me-p">The rating and target price of every company are recorded daily and compared with what actually happened, against the equal weight average of the same universe. The measurement corrects for overlapping windows, reports confidence intervals rather than point estimates alone, and contains no backfilled history.</p>
-        <button class="me-link" type="button" data-goto="track">Open the track record →</button>
-      </div>
-
-      <p class="macro-credit">Method based on the fundamental analysis and equity valuation process taught in equity research · Not investment advice.</p>`;
-  }
-
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "track", "method", "macro", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "track", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
     if (name === "track") renderTrack();
-    if (name === "method") renderMethod();
     if (name === "macro") renderMacro();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
@@ -706,12 +633,6 @@
     if (!b || b.disabled) return;
     trackHorizon = b.dataset.h;
     renderTrack();
-  });
-  // rimando dalla pagina Metodo al Track record
-  const methodBodyEl = $("#methodBody");
-  if (methodBodyEl) methodBodyEl.addEventListener("click", e => {
-    const b = e.target.closest("[data-goto]");
-    if (b) showView(b.dataset.goto);
   });
   $("#brandHome").addEventListener("click", () => showView("landing"));
   // i pulsanti della home portano alle viste: stanno fuori dalla sidebar,
@@ -735,7 +656,7 @@
     const up = h.toUpperCase();
     if (COMPANIES[h]) return selectCompany(h);
     if (COMPANIES[up]) return selectCompany(up);
-    if (["allstocks", "track", "method", "macro"].includes(h)) return showView(h);
+    if (["allstocks", "track", "macro"].includes(h)) return showView(h);
     showView("landing");
   }
   window.addEventListener("hashchange", () => {
@@ -1539,6 +1460,19 @@
 
     const sp = rtbl([
       { section: "Stato Patrimoniale" },
+      ...(r.fixedAssets ? [
+        { cells: ["   Attività Materiali", ...f.tangibles.map(fmtM), "", ""], cls: "row-sub" },
+        { cells: ["   Attività Immateriali", ...f.intangibles.map(fmtM), "", ""], cls: "row-sub" },
+        { cells: ["   Attività Finanziarie", ...f.finAssets.map(fmtM), "", ""], cls: "row-sub" },
+        rowN("Attivo Fisso", r.fixedAssets),
+      ] : []),
+      ...(r.ccnPct ? [
+        rowN("Capitale Circolante Core", f.ccn),
+        // la dispensa fissa al 20% dei ricavi la soglia oltre la quale il
+        // circolante segnala che la società non incassa quel che produce
+        { cells: ["% su ricavi", ...r.ccnPct.map(v => fmtP(v)), "", ""], cls: "row-sub",
+          cellCls: ["", ...r.ccnPct.map(v => v > 0.20 ? "neg" : ""), "", ""] },
+      ] : []),
       rowN("Patrimonio Netto di Gruppo", f.equity),
       { cells: ["   vs Capitalizzazione di mercato", ...r.mktCap.map(fmtM), NA(), NA(), NA(), "", ""], cls: "row-sub" },
       { cells: ["   Mkt value/Book value", ...r.mktToBook.map(v => fmtX(v)), "", ""], cls: "row-sub" },
@@ -1561,7 +1495,7 @@
       { cells: ["Free Cash Flow (FCF)", ...r.fcf.map(fmtM), "", ""], cls: "row-total", cellCls: ["", ...r.fcf.map(cls), "", ""] },
       rowN("Dividendi ed acqu. azioni proprie", f.dividends),
       rowP("Dividend pay-out %", r.payout),
-      { cells: ["Variazione Posizione Finanziaria Netta", ...r.deltaPfn.map(fmtM), "", ""], cls: "row-total" },
+      { cells: ["Flusso di Cassa Discrezionale", ...r.discrCf.map(fmtM), "", ""], cls: "row-total", cellCls: ["", ...r.discrCf.map(cls), "", ""] },
     ]);
 
     const cred = rtbl([
@@ -1608,20 +1542,28 @@
     const bp = D.bp;
     const anyManual = bp.scores.some(s => s.manual);
     const meters = bp.scores.map(s => {
-      const opts = Array.from({ length: s.max + 1 }, (_, v) =>
-        `<option value="${v}" ${v === s.score ? "selected" : ""}>${v}</option>`).join("");
+      // driver escluso (casella vuota nel foglio): il menu mostra "—" ma resta
+      // usabile, così basta scegliere un numero per rimetterlo nella media
+      const opts = (s.excluded ? `<option value="" selected>—</option>` : "") +
+        Array.from({ length: s.max + 1 }, (_, v) =>
+          `<option value="${v}" ${v === s.score ? "selected" : ""}>${v}</option>`).join("");
       return `
-      <div class="meter">
-        <div class="m-label"><b style="color:var(--text)">${s.label}</b>${s.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span style="font-size:12px">${s.desc}</span></div>
-        <div class="m-bar"><div class="m-fill" style="width:${(s.score / s.max) * 100}%"></div></div>
+      <div class="meter${s.excluded ? " meter-off" : ""}">
+        <div class="m-label"><b style="color:var(--text)">${s.label}</b>${s.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span style="font-size:12px">${
+          s.measured
+            ? (s.measured.value ? `<b class="m-meas">${s.measured.value}</b> <span class="m-sep">·</span> ` : "") +
+              `<span class="m-lab">${s.measured.label}</span>` +
+              (s.measured.note ? `<br><i class="m-note">${s.measured.note}</i>` : "")
+            : s.desc}</span></div>
+        <div class="m-bar"><div class="m-fill" style="width:${s.excluded ? 0 : (s.score / s.max) * 100}%"></div></div>
         <select class="ov-select" data-ov-sec="business" data-ov-key="${s.key}" aria-label="Giudizio ${s.label}">${opts}</select>
-        <div class="m-val">/${s.max}</div>
+        <div class="m-val">${s.excluded ? "escluso" : "/" + s.max}</div>
       </div>`;
     }).join("");
     return `
       <div class="card">
         <h3>Profilo di business</h3>
-        <div class="card-sub">Dieci criteri qualitativi: i valori proposti sono stimati automaticamente dai dati. <b>Modificali con i menu</b> per inserire il tuo giudizio (scala 0-7, situazione competitiva e barriere 0-11)${anyManual ? ' · <button class="ov-reset" data-ov-sec="business">ripristina automatici</button>' : ""}</div>
+        <div class="card-sub">Dieci driver del metodo: sotto ciascuno c'è la grandezza da cui lo score è ricavato, con le fasce del foglio di calcolo. <b>Modificali con i menu</b> per inserire il tuo giudizio (scala 0-7, situazione competitiva e barriere 0-11)${anyManual ? ' · <button class="ov-reset" data-ov-sec="business">ripristina automatici</button>' : ""}</div>
         ${meters}
         <div class="verdict" style="margin-top:22px; padding:22px 26px">
           <div class="verdict-score" style="width:84px;height:84px;font-size:30px;border-radius:20px">${fmtN(bp.media, 1)}</div>
@@ -1640,8 +1582,12 @@
   function secFinanziario(D) {
     const fp = D.fp;
     const fmtVal = m => m.fmt === "pct" ? fmtP(m.value) : m.fmt === "x" ? fmtX(m.value) : fmtM(m.value);
+    const baseNote = { stima: "primo anno di stima: crescita attesa oltre il 30%",
+                       media3: "media dei tre esercizi: fatturato volatile",
+                       ultimo: "ultimo esercizio consuntivo" };
     const rows = fp.metrics.map(m => ({
-      cells: [m.label, fmtVal(m), pill(fmtN(m.score, 1), m.score, 6)],
+      cells: [m.label + (m.base ? `<br><span class="m-note">${baseNote[m.base]}${m.eur ? " · convertito in euro" : ""}</span>` : ""),
+              fmtVal(m), pill(fmtN(m.score, 1), m.score, 6)],
       cellCls: ["row-head", "", ""],
     }));
     const bandTable = tbl(["Fascia", "Ricavi (EUR)", "Ebitda Margin", "ROA", "Coverage", "Leverage", "FCF/PFN", "PFN/CIN"], [
@@ -1655,8 +1601,8 @@
     return `
       <div class="card">
         <h3>Profilo finanziario</h3>
-        <div class="card-sub">Sette metriche quantitative (media dei tre esercizi consuntivi) valutate sulle soglie del modello · score 0-6${fp.netCash ? " · <b style='color:var(--green)'>posizione di cassa netta</b>: leverage, FCF leverage e PFN/CIN in fascia Eccellente" : ""}</div>
-        ${tbl(["Metrica", "Valore medio 3 anni", "Score"], rows)}
+        <div class="card-sub">Sette metriche, ciascuna calcolata anno per anno sui tre esercizi consuntivi e poi mediata, valutate sulle soglie del foglio · score 0-6${fp.netCash ? " · <b style='color:var(--green)'>posizione di cassa netta</b>: leverage, FCF leverage e PFN/CIN in fascia Eccellente" : ""}</div>
+        ${tbl(["Metrica", "Valore", "Score"], rows)}
         <div class="verdict" style="margin-top:22px; padding:22px 26px">
           <div class="verdict-score" style="width:84px;height:84px;font-size:30px;border-radius:20px">${fmtN(fp.media, 1)}</div>
           <div class="verdict-body">
@@ -1702,7 +1648,9 @@
   // ============================================================
   function secLiquidita(D) {
     const L = D.liq, cur = D.company.currency;
-    const fontiRows = L.fonti.map(x => ({ cells: [x.label, fmtM(x.v)] }));
+    const fontiRows = L.fonti.map(x => ({
+      cells: [x.label + (x.assunzione ? `<br><span class="m-note">tenuti dentro per intero: la cernita fra titoli smobilizzabili e prestiti a terzi sta nelle note al bilancio</span>` : ""), fmtM(x.v)],
+    }));
     const impRows = L.impieghi.map(x => ({ cells: [x.label, fmtM(x.v)] }));
     // pareggia il numero di righe così i due "Totale" restano allineati
     // (lo spazio unificatore mantiene l'altezza-riga uguale a quella normale)
@@ -1720,7 +1668,7 @@
     const scaleHtml = scale.map(s => `<div class="js-row ${s[1] === L.giudizio ? "active" : ""}"><span>${s[0]}</span><span>${s[1]}</span><span>${s[2]}</span></div>`).join("");
     return `
       <div class="grid-2">
-        <div class="card"><h3>Fonti</h3><div class="card-sub">Prossimi 12-18 mesi (${cur} mln)</div>${tbl(["Voce", "Valore"], fontiRows)}</div>
+        <div class="card"><h3>Fonti</h3><div class="card-sub">Prossimi 12-18 mesi (${cur} mln) · Free Cash Flow atteso ${L.primoSemestre ? "dell'esercizio in corso" : "dell'esercizio successivo"}, come da metodo</div>${tbl(["Voce", "Valore"], fontiRows)}</div>
         <div class="card"><h3>Impieghi</h3><div class="card-sub">Prossimi 12-18 mesi (${cur} mln)</div>${tbl(["Voce", "Valore"], impRows)}</div>
       </div>
       <div class="card">
@@ -1734,6 +1682,7 @@
           </div>
         </div>
         <div class="judgment-scale" style="margin-top:16px">${scaleHtml}</div>
+        ${L.covenant ? `<p class="me-note-ev">Parametri finanziari: leverage medio ${fmtX(L.covenant.lev, 2)} e copertura degli interessi ${fmtX(L.covenant.cov, 2)} stanno entrambi oltre le soglie tipiche dei contratti di finanziamento (debito/Ebitda sotto 3,5x, Ebitda/oneri sopra 4,5x). Se i covenant fossero scritti così, banche e obbligazionisti potrebbero chiedere il rimborso immediato, e il debito non corrente andrebbe conteggiato fra gli impieghi di breve. Il testo dei contratti sta nel bilancio annuale e non è leggibile dai dati.</p>` : ""}
       </div>`;
   }
 
@@ -1749,7 +1698,9 @@
         `<option value="${v}" ${v === it.value ? "selected" : ""}>${v > 0 ? "+" + v : v}</option>`).join("");
       return `
       <div class="q-row">
-        <div class="q-text"><b>${it.q}</b>${it.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span class="muted">${it.range}</span></div>
+        <div class="q-text"><b>${it.q}</b>${it.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span class="muted">${it.range}</span>${
+          it.measured ? `<br><span class="q-meas">${it.measured.value ? `<b class="m-meas">${it.measured.value}</b> <span class="m-sep">·</span> ` : ""}${it.measured.label}</span>${
+            it.measured.note ? `<br><i class="m-note">${it.measured.note}</i>` : ""}` : ""}</div>
         <select class="ov-select" data-ov-sec="qualitative" data-ov-key="${it.idx}" aria-label="Risposta domanda ${it.idx + 1}">${opts}</select>
       </div>`;
     }).join("");
@@ -1786,11 +1737,16 @@
     return `
       <div class="card">
         <h3>Valutazione con il metodo dei multipli storici</h3>
-        <div class="card-sub">Multipli medi a 5 e 3 anni applicati alle metriche prospettiche (NTM → anno +3, LTM → anno +2), con passaggio da EV a equity tramite la PFN</div>
+        <div class="card-sub">Target price a 12 mesi: i multipli medi a 5 e 3 anni applicati alle grandezze attese alla data obiettivo (NTM sull'anno +3, LTM sull'anno +2), con passaggio da EV a equity tramite la PFN dello stesso anno</div>
         ${tbl(["Multiplo", "Media 5y", "Target 5y", "Δ vs prezzo", "Media 3y", "Target 3y", "Δ vs prezzo"], rows)}
+        ${M.rows.some(x => x.na) ? `<p class="me-note-ev">I multipli costruiti sull'enterprise value non compaiono: in banche, assicurazioni e società di intermediazione la posizione finanziaria netta è raccolta e portafoglio titoli, non debito operativo, e il passaggio da EV a equity non ha significato. Restano i multipli sull'equity.</p>` : ""}
         <div class="tp-cards" style="margin-top:20px">
-          <div class="tp-card"><div class="t">Target medio (multipli 5y)</div><div class="p">${fmtPrice(M.tp5avg, cur)}</div><div class="d ${cls(M.up5)}">${signP(M.up5)}</div></div>
-          <div class="tp-card"><div class="t">Target medio (multipli 3y)</div><div class="p">${fmtPrice(M.tp3avg, cur)}</div><div class="d ${cls(M.up3)}">${signP(M.up3)}</div></div>
+          <div class="tp-card${M.w5 ? "" : " tp-off"}"><div class="t">Target medio (multipli 5y)</div><div class="p">${fmtPrice(M.tp5avg, cur)}</div><div class="d ${cls(M.up5)}">${signP(M.up5)}</div>
+            <div class="seg seg-mini" data-rel="mult5" role="group" aria-label="Rilevante 5y">${
+              ["auto", "1", "0"].map(v => `<button data-val="${v}" class="${(M.ov5 === undefined ? "auto" : M.ov5 ? "1" : "0") === v ? "active" : ""}">${v === "auto" ? "Auto" : v === "1" ? "SI" : "NO"}</button>`).join("")}</div></div>
+          <div class="tp-card${M.w3 ? "" : " tp-off"}"><div class="t">Target medio (multipli 3y)</div><div class="p">${fmtPrice(M.tp3avg, cur)}</div><div class="d ${cls(M.up3)}">${signP(M.up3)}</div>
+            <div class="seg seg-mini" data-rel="mult3" role="group" aria-label="Rilevante 3y">${
+              ["auto", "1", "0"].map(v => `<button data-val="${v}" class="${(M.ov3 === undefined ? "auto" : M.ov3 ? "1" : "0") === v ? "active" : ""}">${v === "auto" ? "Auto" : v === "1" ? "SI" : "NO"}</button>`).join("")}</div></div>
           <div class="tp-card" style="border-color:var(--border-strong)"><div class="t">Target price medio</div><div class="p">${fmtPrice(M.target, cur)}</div><div class="d ${cls(M.upside)}">${signP(M.upside)}</div></div>
         </div>
       </div>`;
@@ -1863,10 +1819,16 @@
     ]);
     const kd = tbl(["kd e tax", "Valore"], [
       { cells: ["Oneri finanziari lordi (ultimo esercizio)", fmtM(-c.fin.grossFinExp[2])] },
-      { cells: ["Debiti finanziari lordi medi", fmtM(W.grossDebtNow)] },
+      // il foglio (cella C49) media i debiti lordi di DUE esercizi, non prende
+      // quelli dell'ultimo: qui si mostrava il valore puntuale accanto a un kd
+      // calcolato invece sulla media, e i due numeri non tornavano fra loro
+      { cells: ["Debiti finanziari lordi medi (2 esercizi)", fmtM(W.avgDebt)] },
       { cells: ["kd = oneri / debiti medi", fmtP(W.kd)], cls: "row-head" },
       { cells: ["Tax rate implicito nelle stime", fmtP(W.impliedTax)] },
-      { cells: ["Tax rate utilizzato", fmtP(W.tax)], cls: "row-total" },
+      { cells: [W.taxFonte === "prospettico"
+          ? "Tax rate utilizzato: quello prospettico"
+          : "Tax rate utilizzato: aliquota effettiva storica<br><span class=\"m-note\">le aliquote implicite nelle stime non superano il test del foglio — dentro una banda plausibile e vicine fra loro anno per anno</span>",
+        fmtP(W.tax)], cls: "row-total" },
     ]);
     const pesi = tbl(["Struttura finanziaria", "Valore"], [
       { cells: ["Market cap (E)", fmtM(W.mktCapNow)] },

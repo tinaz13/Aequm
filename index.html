@@ -43,10 +43,6 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3.5v17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/></svg>
       <span class="nav-label">Track record</span>
     </button>
-    <button data-view="method" title="Method">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3h9l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 3v5h5M8.5 13h7M8.5 17h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <span class="nav-label">Method</span>
-    </button>
     <button data-view="macro" title="Macro">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Macro</span>
@@ -68,7 +64,7 @@
       <p class="hero-sub" data-split="words" data-split-immediate data-split-delay="32" data-split-duration="0.85" data-split-start="0.45" data-split-y="22">Eleven linked analyses, from restated financials through to a discounted cash flow, computed every morning on real data and ending in one rating and one target price.</p>
       <div class="hero-cta">
         <button class="btn-primary" data-view="allstocks">↳ Browse the companies</button>
-        <button class="btn-ghost" data-view="method">See the method</button>
+        <button class="btn-ghost" data-view="track">See the track record</button>
       </div>
     </div>
     <div class="hero-strip" aria-label="Coverage at a glance">
@@ -226,6 +222,7 @@
     <div class="seg" id="allScope" role="group" aria-label="Scope">
       <button data-scope="all" class="active">All</button>
       <button data-scope="watchlist">★ Watchlist</button>
+      <button data-scope="growth" title="Fast-growing companies whose business profile is Stable or better (4.0+): the method's screen for growth stocks, whose financial profile is almost always weak because they run at a loss">Growth</button>
     </div>
     <div class="filt" id="allFilt" role="group" aria-label="Filters">
       <span class="filt-lab">Rating</span>
@@ -253,15 +250,6 @@
     <span class="allstocks-count" id="trackSpan"></span>
   </div>
   <div id="trackBody"></div>
-</section>
-
-<!-- METHOD -->
-<section id="method" class="view allstocks hidden">
-  <div class="allstocks-head">
-    <h2 class="allstocks-title">Method &amp; transparency</h2>
-    <span class="allstocks-count" id="methodUpd"></span>
-  </div>
-  <div id="methodBody"></div>
 </section>
 
 <!-- MACRO -->

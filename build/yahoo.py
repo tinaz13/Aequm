@@ -40,9 +40,23 @@ MLN = 1e6
 # ----------------------------------------------------------------------
 INC = {
     "revenue":                        ["Total Revenue", "Operating Revenue"],
-    "operatingIncome":                ["Operating Income", "Total Operating Income As Reported", "EBIT"],
+    # Risultato operativo. L'ordine conta: Yahoo espone spesso DUE righe
+    # diverse, e solo "EBIT" riconcilia con l'EBITDA che pubblica —
+    # Eni 2025: EBIT 13.948 + ammortamenti 7.349 = 21.297 = EBITDA riportato,
+    # mentre "Operating Income" vale 4.506 perché è al netto di svalutazioni e
+    # oneri non ricorrenti. Prendendo quest'ultimo, l'Ebitda ricostruito come
+    # Ebit + ammortamenti usciva più BASSO dell'Ebit stesso in 23 società.
+    # Ultimo ripiego "Pretax Income": nelle banche Yahoo non pubblica alcuna
+    # riga operativa, perché per una banca non esiste un "sotto la linea"
+    # finanziario — il risultato ante imposte È il risultato della gestione.
+    "operatingIncome":                ["EBIT", "Operating Income",
+                                       "Total Operating Income As Reported", "Pretax Income"],
     "ebitda":                         ["EBITDA", "Normalized EBITDA"],
-    "netIncome":                      ["Net Income", "Net Income Common Stockholders",
+    # «Utile/Perdita della Capogruppo (Net Income attributable to Company's
+    # Shareholders): è il risultato finale di esercizio che spetta agli
+    # azionisti dell'azienda» — quindi la voce già al netto delle minoranze
+    # viene per prima, non dopo il generico "Net Income"
+    "netIncome":                      ["Net Income Common Stockholders", "Net Income",
                                        "Net Income From Continuing Operation Net Minority Interest"],
     "interestExpense":                ["Interest Expense", "Interest Expense Non Operating"],
     "researchAndDevelopmentExpenses": ["Research And Development"],
@@ -61,6 +75,14 @@ BAL = {
     "accountsReceivables":     ["Accounts Receivable", "Receivables"],
     "inventory":               ["Inventory"],
     "accountPayables":         ["Accounts Payable", "Payables"],
+    # Attivo fisso, righe 27-29 del foglio "Riclassifiche": la dispensa lo
+    # definisce come gli investimenti di lungo periodo in attivi materiali,
+    # immateriali e finanziari, e ne fa una grandezza da leggere per sé
+    # («un elevato Attivo Fisso, es. >€10mld, è sintomatico di un vantaggio
+    # competitivo importante, ma implica elevati investimenti di mantenimento»)
+    "tangibleAssets":          ["Net PPE", "Gross PPE"],
+    "intangibleAssets":        ["Goodwill And Other Intangible Assets", "Other Intangible Assets", "Goodwill"],
+    "financialAssets":         ["Investments And Advances", "Long Term Equity Investment", "Financial Assets"],
 }
 CF = {
     "operatingCashFlow":           ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"],
@@ -210,6 +232,21 @@ def fetch_company(ticker):
     if len(income) < 3 or len(balance) < 3 or len(cashflow) < 3:
         return None
 
+    # ---- trimestrali: servono alla STAGIONALITÀ del profilo di business ----
+    # La slide chiede il fatturato (o l'Ebitda) di un semestre rapportato
+    # all'anno intero. Yahoo pubblica il conto economico trimestrale: quattro
+    # trimestri consecutivi bastano a ricostruire i due semestri.
+    quarters = []
+    try:
+        qdf = t.quarterly_income_stmt
+        for r in _statement_rows(qdf, {"revenue": INC["revenue"], "ebitda": INC["ebitda"],
+                                       "operatingIncome": INC["operatingIncome"]}):
+            if r.get("revenue"):
+                quarters.append(r)
+        quarters.sort(key=lambda r: r["date"])
+    except Exception:
+        quarters = []
+
     # D&A: se manca nel conto economico si prende dal rendiconto
     da_by_year = {r["calendarYear"]: r.get("depreciationAndAmortization") for r in cashflow}
     for r in income:
@@ -228,6 +265,20 @@ def fetch_company(ticker):
         hist = t.history(period="10y", interval="1mo", auto_adjust=False)
     except Exception:
         hist = None
+
+    # Total Shareholder Return a 5 anni (slide 26): rendimento annuo composto
+    # DIVIDENDI INCLUSI. Con auto_adjust i prezzi di Yahoo sono già rettificati
+    # per dividendi e frazionamenti, quindi il rapporto fra estremi è il TSR.
+    tsr5y = None
+    try:
+        adj = t.history(period="5y", interval="1mo", auto_adjust=True)
+        if adj is not None and len(adj) > 24:
+            p0, p1 = _f(adj["Close"].iloc[0]), _f(adj["Close"].iloc[-1])
+            anni = (len(adj) - 1) / 12.0
+            if p0 and p1 and p0 > 0 and anni >= 2:
+                tsr5y = (p1 / p0) ** (1.0 / anni) - 1.0
+    except Exception:
+        tsr5y = None
     if hist is not None and not hist.empty:
         hist.index = hist.index.tz_localize(None)
 
@@ -260,16 +311,20 @@ def fetch_company(ticker):
     price = to_fin(_f(info.get("currentPrice")) or _f(info.get("regularMarketPrice")))
     mktcap = to_fin_cap(_f(info.get("marketCap")))
 
-    # Azioni: nelle società con più categorie di titoli (es. Volkswagen, che ha
-    # ordinarie VOW.DE e privilegiate VOW3.DE) Yahoo riporta in
+    # Azioni: nelle società con più categorie di titoli Yahoo riporta in
     # `sharesOutstanding` le sole azioni della linea quotata, mentre la
-    # capitalizzazione copre TUTTA la società — la stessa a cui si riferiscono i
-    # bilanci. Usare il numero parziale gonfierebbe il target price per azione.
-    # Se i due dati divergono di oltre il 20%, si preferisce mercato/prezzo.
+    # capitalizzazione copre TUTTA la società — lo stesso perimetro dei bilanci
+    # e degli EV storici. Usare il numero parziale gonfia il target price per
+    # azione dello stesso rapporto: Meta (Classe A 2.205 mln quotata, Classe B
+    # 369 mln non quotata) usciva con target price più alti del 17%.
+    # La vecchia regola preferiva capitalizzazione/prezzo solo oltre il 20% di
+    # scarto, e Meta stava al 14,3%: passava sotto la soglia. Ora la
+    # capitalizzazione è la fonte PRIMARIA — è il dato coerente col perimetro
+    # dei bilanci — e `sharesOutstanding` resta solo come ripiego.
     # (va fatto QUI: il conteggio serve subito dopo per enterprise value e stime)
     if mktcap and price:
         implied = mktcap / price
-        if implied > 0 and (not shares_now or abs(implied - shares_now) / implied > 0.20):
+        if implied > 0:
             shares_now = implied
 
     ev_rows = []
@@ -277,6 +332,13 @@ def fetch_company(ticker):
         y = r["calendarYear"]
         px = to_fin(_fiscal_year_price(hist, r["date"]), r["date"])
         shares = r.get("weightedAverageShsOutDil") or shares_now
+        # Il numero medio diluito arriva a volte in un'unità diversa dal resto
+        # (Philip Morris: 12.464 mln contro 1.559 mln reali, un fattore 8). Se
+        # si scosta di oltre 3 volte dal conteggio attuale non è un buyback né
+        # un aumento di capitale, è un dato sbagliato: gli EV storici che ne
+        # derivano sfalsano tutti i multipli medi. Meglio il conteggio attuale.
+        if shares_now and shares and not (shares_now / 3 <= shares <= shares_now * 3):
+            shares = shares_now
         b = bal_by_year.get(y, {})
         net_debt = ((b.get("shortTermDebt") or 0) + (b.get("longTermDebt") or 0)
                     - (b.get("cashAndCashEquivalents") or 0) - (b.get("shortTermInvestments") or 0))
@@ -322,6 +384,22 @@ def fetch_company(ticker):
         "beta": _f(info.get("beta")) or 1.0,
         "price": price,
         "marketCap": mktcap,
+        # cambio valuta di bilancio → euro: le soglie del Capitale Investito
+        # Netto per le barriere all'entrata sono in euro (500 mln, 2 mld, 5 mld)
+        "eurRate": _fx_rate(fin_ccy, "EUR") or (1.0 if fin_ccy == "EUR" else None),
+        # struttura dell'azionariato, per il driver "Azionariato e accesso ai mercati"
+        "insidersPct": _f(info.get("heldPercentInsiders")),
+        "institutionsPct": _f(info.get("heldPercentInstitutions")),
+        # ISS Shareholder Rights Risk (1 = migliore, 10 = peggiore): unica parte
+        # misurabile del driver "Qualità del management", che la slide 22
+        # estende alla stabilità della corporate governance
+        "governanceRisk": _f(info.get("shareHolderRightsRisk")),
+        # Short interest sul flottante: la slide 12 lo vuole sopra il 15% per
+        # penalizzare. Yahoo lo espone solo per i titoli americani, che è anche
+        # l'unico mercato in cui la slide 11 dice che il driver abbia valore
+        # («in Europa è relativamente poco utilizzata e alle volte vietata»).
+        "shortPctFloat": _f(info.get("shortPercentOfFloat")),
+        "tsr5y": tsr5y,
     }]
     quote = [{
         "price": price,
@@ -334,6 +412,7 @@ def fetch_company(ticker):
         "income": income,
         "balance": balance,
         "cashflow": cashflow,
+        "quarters": quarters,
         "ev": ev_rows,
         "estimates": estimates,
         "profile": profile,
@@ -353,6 +432,7 @@ def _diagnostica(ticker):
     print(f"  ricavi (mln): {[round((r.get('revenue') or 0)/MLN) for r in d['income']]}")
     print(f"  stime: {[(r['calendarYear'], round((r.get('revenueAvg') or 0)/MLN)) for r in d['estimates']]}")
     print(f"  EV per anno: {[round((r.get('enterpriseValue') or 0)/MLN) for r in d['ev']]}")
+    print(f"  trimestri: {[(r['date'], round((r.get('revenue') or 0)/MLN)) for r in d.get('quarters', [])]}")
 
 
 if __name__ == "__main__":

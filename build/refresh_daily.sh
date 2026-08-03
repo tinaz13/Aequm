@@ -18,6 +18,21 @@ export PATH="/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/b
 echo "===================== $(date '+%Y-%m-%d %H:%M') ====================="
 python3 build.py --source yahoo --sleep 0.2
 
+# Validazione strutturale: gira su tutte le società e verifica le invarianti
+# del modello (gerarchia del conto economico, segni delle voci di cassa, scale
+# dei profili, coerenza fra le due fasi del DCF, target price positivi…).
+# Esce con codice 1 se trova qualcosa di strutturalmente impossibile: in quel
+# caso il dato è sbagliato e va guardato PRIMA di fidarsi delle schede.
+# I "sospetti" non bloccano, ma finiscono nel log.
+node validate.js
+VALID=$?
+if [ $VALID -ne 0 ]; then
+  echo ""
+  echo "⛔️  LA VALIDAZIONE HA TROVATO ERRORI STRUTTURALI (vedi sopra)."
+  echo "    I dati sono stati comunque scritti, ma il sito sta mostrando"
+  echo "    numeri che il modello stesso considera impossibili."
+fi
+
 # Track record: registra che cosa il modello dice OGGI (prezzo, rating, target)
 # per ogni società. È la base della vista "Track record": senza un'istantanea
 # al giorno non si può misurare a posteriori quanto l'analisi ci prende.

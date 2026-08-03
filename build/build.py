@@ -19,6 +19,7 @@ per l'universo completo serve un piano a pagamento (Starter o superiore).
 import argparse
 import datetime
 import json
+import math
 import os
 import ssl
 import sys
@@ -26,7 +27,8 @@ import time
 import urllib.request
 import urllib.error
 
-from transform import transform
+import transform as tf                     # il modulo: bande e helper del profilo di business
+from transform import transform            # la funzione di trasformazione
 from config import US_TICKERS, EUROPE_TICKERS, EUROPE_BLUE_CHIPS, PEERS_PER_COMPANY
 from yahoo import fetch_company as yahoo_fetch
 
@@ -148,34 +150,251 @@ def update_risk_free():
         pass
 
 
+# Aree geografiche: la slide 15 chiede peer «soprattutto in mercati geografici
+# similari, per evitare distorsioni da country risk premium», ed esclude a mano
+# un comparabile cinese da un confronto fra società europee e americane.
+# Qui la regola è per aree, non per singoli nomi.
+AREA = {
+    "US": "NORDAM", "CA": "NORDAM",
+    "IT": "EU", "FR": "EU", "DE": "EU", "ES": "EU", "NL": "EU", "BE": "EU",
+    "IE": "EU", "PT": "EU", "AT": "EU", "FI": "EU", "LU": "EU",
+    "GB": "UK", "CH": "CH", "SE": "NORD", "DK": "NORD", "NO": "NORD",
+}
+
+
+def _area(c):
+    return AREA.get((c.get("_cc") or ""), "ALTRO")
+
+
 def assign_peers(companies):
-    """Associa a ogni società alcuni peer dello stesso settore, con i loro
-    multipli e CAGR, per la regressione della peer analysis."""
-    by_sector = {}
+    """Associa a ogni società alcuni comparabili, con i loro multipli NTM
+    correnti e i CAGR attesi, per la regressione della peer analysis.
+
+    La selezione segue la slide 15: stessa industria, dimensione vicina e
+    «soprattutto mercati geografici similari, per evitare distorsioni da
+    country risk premium». L'area conta più della dimensione — un peer dello
+    stesso continente vale più di uno di taglia simile dall'altra parte del
+    mondo — ma non è un vincolo: se nell'area non c'è abbastanza gente, si
+    allarga, perché una regressione su due punti non è una regressione."""
+    by_ind, by_sec = {}, {}
     for t, c in companies.items():
-        sec = (c["sector"].split(" — ")[0] or "Other")
-        by_sector.setdefault(sec, []).append(t)
+        by_ind.setdefault(c["sector"] or "Other", []).append(t)
+        by_sec.setdefault((c["sector"] or "Other").split(" — ")[0], []).append(t)
 
     for t, c in companies.items():
-        sec = (c["sector"].split(" — ")[0] or "Other")
-        pool = [x for x in by_sector.get(sec, []) if x != t]
-        # ordina per vicinanza di dimensione (market cap)
+        pool = [x for x in by_ind.get(c["sector"] or "Other", []) if x != t]
+        if len(pool) < 3:                       # industria troppo sottile
+            pool = [x for x in by_sec.get((c["sector"] or "Other").split(" — ")[0], []) if x != t]
         cap = c["price"] * c["shares"]
-        pool.sort(key=lambda x: abs(companies[x]["price"] * companies[x]["shares"] - cap))
+        area = _area(c)
+        def chiave(x):
+            pc = companies[x]
+            pcap = pc["price"] * pc["shares"] or 1.0
+            # distanza dimensionale in ordini di grandezza, più una penalità
+            # se il peer sta in un'altra area valutaria e di rischio paese
+            dist = abs(math.log10(pcap / cap)) if cap > 0 and pcap > 0 else 9.0
+            return (0 if _area(pc) == area else 1, dist)
+        pool.sort(key=chiave)
+        scelti = pool[:PEERS_PER_COMPANY]
+        # Normalizzazione (slide 19-20): «raccomandata quando abbiamo pochi
+        # peer, perché rischieremmo di fornire valori troppo ottimistici o
+        # pessimistici». Riporta il multiplo del comparabile allo sconto o
+        # sovrapprezzo che ha tenuto storicamente rispetto alla nostra società:
+        #   (multiplo medio 5Y del peer / multiplo medio 5Y nostra) × multiplo attuale nostro
+        normalizza = len(scelti) < 5
+        mio = _current_multiples(c)
         peers = []
-        for x in pool[:PEERS_PER_COMPANY]:
+        for x in scelti:
             pc = companies[x]
             fwd = lambda arr: _cagr(arr[3], arr[5], 2)
+            m = _current_multiples(pc)
+            if normalizza:
+                m = _normalizza(m, pc, c, mio)
             peers.append({
                 "name": pc["name"].split(" ")[0][:14],
                 "revCagr": round(fwd(pc["fin"]["revenues"]), 4),
                 "ebitdaCagr": round(fwd(pc["fin"]["ebitda"]), 4),
                 "epsCagr": round(fwd(pc["fin"]["netIncome"]), 4),
-                "evRev": pc["mult5"]["ltmEvRev"],
-                "evEbitda": pc["mult5"]["ltmEvEbitda"],
-                "pe": pc["mult5"]["ltmPe"],
+                "evRev": m["evRev"],
+                "evEbitda": m["evEbitda"],
+                "pe": m["pe"],
             })
         c["peers"] = peers
+        c.setdefault("peerInfo", {})["normalizzati"] = normalizza
+        c["peerInfo"]["stessaArea"] = sum(1 for x in scelti if _area(companies[x]) == area)
+
+
+def _normalizza(m, pc, c, mio):
+    """Formula della slide 19, applicata multiplo per multiplo."""
+    coppie = (("evRev", "ltmEvRev"), ("evEbitda", "ltmEvEbitda"), ("pe", "ltmPe"))
+    out = dict(m)
+    for chiave, storico in coppie:
+        a = (pc.get("mult5") or {}).get(storico) or 0
+        b = (c.get("mult5") or {}).get(storico) or 0
+        if a > 0 and b > 0 and mio.get(chiave):
+            lo, hi = MULT_CAPS[chiave]
+            out[chiave] = round(min(max((a / b) * mio[chiave], lo), hi), 2)
+    return out
+
+
+def sector_drivers(companies):
+    """Driver del profilo di business che si misurano sul SETTORE, non sulla
+    singola società: vanno calcolati qui, dove l'universo è tutto in memoria.
+
+    · Crescita del settore (slide 9-13). La slide chiede il CAGR di mercato e
+      ripiega sul CAGR dei ricavi della società solo quando quello di mercato
+      non è reperibile. Il CAGR aggregato dei ricavi di tutte le società
+      coperte della stessa industria è più vicino al dato richiesto: è la
+      crescita del mercato misurata su chi lo compone, non su un solo player.
+
+    · Situazione competitiva (slide 23-29). La slide vuole due cose insieme: se
+      il mercato è concentrato o frammentato, e che peso ha la società dentro
+      di esso. Entrambe si leggono dalle quote di fatturato: l'indice di
+      Herfindahl sulle quote dice quanto il mercato è concentrato (sopra 0,18
+      concentrato, sotto 0,10 frammentato, le soglie antitrust standard), la
+      quota della società e il distacco dal primo dicono il posizionamento.
+
+    Il raggruppamento parte dall'INDUSTRIA («Auto Manufacturers»), non dal
+    macro-settore («Consumer Cyclical»), che metterebbe Ferrari, Amazon e
+    Chipotle nello stesso mercato. Sotto le tre società coperte l'industria non
+    fa statistica e si risale al macro-settore; sotto le tre anche lì, per la
+    crescita resta il ripiego che la slide autorizza — il CAGR della società.
+    """
+    per_industria, per_settore = {}, {}
+    for t, c in companies.items():
+        per_industria.setdefault(c["sector"] or "Other", []).append(t)
+        per_settore.setdefault((c["sector"] or "Other").split(" — ")[0], []).append(t)
+
+    for t, c in companies.items():
+        gruppo = per_industria.get(c["sector"] or "Other", [])
+        livello = "industria"
+        if len(gruppo) < 3:
+            gruppo = per_settore.get((c["sector"] or "Other").split(" — ")[0], [])
+            livello = "settore"
+        mis = c.setdefault("businessInputs", {})
+        mis["gruppo"] = livello
+        mis["societaCoperte"] = len(gruppo)
+        if len(gruppo) < 3:
+            continue
+
+        # --- crescita aggregata: ultimo consuntivo → 3° anno di stima, 3 anni
+        # La società si esclude dal proprio aggregato: la crescita del mercato
+        # deve essere un termine di paragone indipendente da chi si sta
+        # valutando. Nvidia pesa così tanto nei semiconduttori che il CAGR del
+        # settore era in pratica il suo, e il DCF finiva per ancorare la sua
+        # crescita futura a sé stessa.
+        vivi = [x for x in gruppo if x != t and companies[x]["fin"]["revenues"][2] > 0]
+        base = sum(companies[x]["fin"]["revenues"][2] for x in vivi)
+        avanti = sum(companies[x]["fin"]["revenues"][5] for x in vivi)
+        cagr_gruppo = _cagr(base, avanti, 3) if len(vivi) >= 2 else None
+        if cagr_gruppo:
+            mis["cagrSettore"] = round(cagr_gruppo, 4)
+            c["business"]["crescita"] = tf._score_band(-cagr_gruppo, tf.BAND_CRESCITA)
+            _riancora_crescita_dcf(c, cagr_gruppo)
+
+        # --- concentrazione del mercato e posizionamento (qui la società
+        # rientra: la sua quota si misura sul mercato di cui fa parte)
+        ricavi = {x: companies[x]["fin"]["revenues"][2] for x in gruppo
+                  if companies[x]["fin"]["revenues"][2] > 0}
+        totale = sum(ricavi.values())
+        if totale <= 0:
+            continue
+        quote = sorted((v / totale for v in ricavi.values()), reverse=True)
+        hhi = sum(q * q for q in quote)
+        quota = (ricavi.get(t, 0.0) / totale)
+        mis["quotaSettore"] = round(quota, 4)
+        mis["hhiSettore"] = round(hhi, 4)
+        c["business"]["concentrazione"] = _score_competitiva(quota, quote[0], hhi)
+
+
+def _riancora_crescita_dcf(c, cagr_settore):
+    """Crescita dei ricavi nella seconda fase del DCF (slide 5-7 del modulo DCF).
+
+    La dispensa è esplicita su dove guardare dopo il terzo anno di piano:
+    «cercheremo su Google nome del settore + market CAGR, in maniera da avere
+    una previsione degli economisti sulla crescita di quell'industria specifica
+    sul medio periodo», e nell'esempio J&J riduce la crescita «così che il
+    tasso medio 2022-2026 sia del 4%, in linea con le attese degli economisti».
+    Cioè: dal quarto anno si segue il MERCATO, non l'estrapolazione della
+    singola società.
+
+    Prima la sfumatura partiva dal CAGR atteso della società stessa: Oracle,
+    che gli analisti danno al 28% sui tre anni di piano, proseguiva al 28% anche
+    al quarto e arrivava al decimo anno con ricavi 6,4 volte quelli di oggi.
+    Ora il punto di partenza della seconda fase è il minore fra la crescita
+    della società e quella del suo settore — mai sotto la crescita perpetua,
+    che è il punto di arrivo."""
+    dcf = c.get("dcf") or {}
+    g_fin = dcf.get("g")
+    growth = dcf.get("growth")
+    if not growth or g_fin is None:
+        return
+    fwd = _cagr(c["fin"]["revenues"][3], c["fin"]["revenues"][5], 2)
+    partenza = max(min(fwd, cagr_settore), g_fin)
+    dcf["growth"] = [round(x, 4) for x in tf._fade(partenza, g_fin, 7)]
+    dcf["crescitaFase2"] = "settore" if cagr_settore < fwd else "societa"
+
+
+def _score_competitiva(quota, leader, hhi):
+    """Le quattro fasce del foglio, riga 23, su scala 0-11:
+       Monopolio (11,10,9) · Oligopolio o (co-)leadership in un mercato
+       concentrato (8,7,6) · (Co-)leadership in un mercato frammentato o
+       posizionamento intermedio (5,4,3) · Posizionamento debole (2,1,0)."""
+    concentrato = hhi >= 0.18
+    frammentato = hhi < 0.10
+    coleader = leader > 0 and quota >= 0.5 * leader     # il primo o chi gli sta a ridosso
+    if quota >= 0.70:
+        scale, lo, hi = [11, 10, 9], 0.70, 1.00
+    elif coleader and concentrato:
+        scale, lo, hi = [8, 7, 6], 0.5 * leader, leader
+    elif coleader or not frammentato:
+        scale, lo, hi = [5, 4, 3], 0.0, leader
+    else:
+        scale, lo, hi = [2, 1, 0], 0.0, max(0.5 * leader, 1e-9)
+    pos = 0.0 if hi <= lo else min(max((quota - lo) / (hi - lo), 0.0), 1.0)
+    return scale[int(round((1.0 - pos) * (len(scale) - 1)))]
+
+
+# Multipli usati nella peer analysis: quelli a cui il peer tratta ADESSO, e
+# FORWARD. Le colonne L, M, N del foglio "Profilo di mkt (peer analysis)" si
+# chiamano «NTM EV/Revenues», «NTM EV/Ebitda», «NTM P/E»: sono i multipli
+# correnti di ciascun comparabile, letti sulle grandezze dei prossimi dodici
+# mesi, non medie storiche.
+# Prima il build passava le medie a 5 anni del peer (mult5), con due
+# conseguenze: due dei tre metodi — multipli storici e peer analysis —
+# poggiavano sullo stesso identico dato, quindi non erano due valutazioni
+# indipendenti che si controllano a vicenda ma la stessa mean reversion contata
+# due volte; e il test che scarta il metodo «fuori scala rispetto alla mediana
+# degli altri» ne usciva cieco.
+NO_EV_SECTORS = ("Banks", "Insurance", "Capital Markets", "Asset Management")
+# bande di sicurezza: un peer con Ebitda quasi nullo produce un multiplo di
+# centinaia di volte che da solo ribalta la pendenza della regressione
+MULT_CAPS = {"evRev": (0.1, 40.0), "evEbitda": (1.0, 60.0), "pe": (1.0, 80.0)}
+
+
+def _current_multiples(pc):
+    """EV e capitalizzazione di oggi sulle grandezze dei prossimi dodici mesi,
+    cioè il primo anno di stima: è la definizione di multiplo NTM."""
+    f = pc["fin"]
+    def ntm(k):
+        a = f[k]
+        return a[3] if len(a) > 3 else a[2]
+    mcap = pc["price"] * pc["shares"]
+    pfn = f["stDebt"][2] + f["ltDebt"][2] - f["cash"][2] - f["stInv"][2]
+    evn = mcap + pfn
+    # nelle finanziarie la PFN non è debito operativo: i multipli su EV non
+    # hanno significato e vengono lasciati a 0, che il motore scarta dalla retta
+    ev_ok = evn > 0 and not any(k in (pc.get("sector") or "") for k in NO_EV_SECTORS)
+    rev, ebitda, ni = ntm("revenues"), ntm("ebitda"), ntm("netIncome")
+    def band(key, v):
+        lo, hi = MULT_CAPS[key]
+        return round(min(max(v, lo), hi), 2)
+    return {
+        "evRev":    band("evRev", evn / rev) if ev_ok and rev > 0 else 0,
+        "evEbitda": band("evEbitda", evn / ebitda) if ev_ok and ebitda > 0 else 0,
+        "pe":       band("pe", mcap / ni) if mcap > 0 and ni > 0 else 0,
+    }
+
 
 
 def _cagr(a, b, n):
@@ -292,8 +511,9 @@ def main():
 
     save_locked(locked)
 
-    print(f"\nAssocio i peer di settore…")
+    print(f"\nAssocio i peer di settore e calcolo i driver settoriali…")
     assign_peers(companies)
+    sector_drivers(companies)
 
     out = {
         "generatedAt": datetime.datetime.now().isoformat(),

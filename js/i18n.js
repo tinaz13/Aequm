@@ -243,8 +243,132 @@
 
     // -- MULTIPLI --
     "Valutazione con il metodo dei multipli storici": "Valuation with the historical multiples method",
-    "Multipli medi a 5 e 3 anni applicati alle metriche prospettiche (NTM → anno +3, LTM → anno +2), con passaggio da EV a equity tramite la PFN":
-      "5- and 3-year average multiples applied to forward metrics (NTM → year +3, LTM → year +2), bridging from EV to equity via net debt",
+    "Target price a 12 mesi: i multipli medi a 5 e 3 anni applicati alle grandezze attese alla data obiettivo (NTM sull'anno +3, LTM sull'anno +2), con passaggio da EV a equity tramite la PFN dello stesso anno":
+      "12-month target price: the 5- and 3-year average multiples applied to the metrics expected at the target date (NTM on year +3, LTM on year +2), bridging from EV to equity via the net debt of the same year",
+    "I multipli costruiti sull'enterprise value non compaiono: in banche, assicurazioni e società di intermediazione la posizione finanziaria netta è raccolta e portafoglio titoli, non debito operativo, e il passaggio da EV a equity non ha significato. Restano i multipli sull'equity.":
+      "The enterprise-value multiples are not shown: in banks, insurers and brokers the net financial position is deposits and securities, not operating debt, so the EV to equity bridge is meaningless. The equity multiples remain.",
+    // -- misure dietro ai driver del profilo di business --
+    "quota di ricavi della prima regione":
+      "share of revenue from the largest region",
+    "non esposta da alcuna fonte gratuita: al suo posto il rischio del paese di domicilio":
+      "not published by any free source: the country risk of the domicile is used instead",
+    "CAGR dei ricavi della società, ultimo consuntivo → 3° anno di stima":
+      "company revenue CAGR, last reported year → 3rd estimate year",
+    "dev. standard ÷ media dell'Ebitda margin su 4 esercizi":
+      "standard deviation ÷ mean of the Ebitda margin over 4 years",
+    "quota di ricavi del semestre più pesante, al netto della crescita":
+      "share of revenue in the heavier half-year, net of growth",
+    "spese in R&S ÷ ricavi":
+      "R&D spend ÷ revenue",
+    "quote calcolate sull'universo coperto, non sul mercato reale":
+      "shares computed on the covered universe, not on the real market",
+    "mercato concentrato":
+      "concentrated market",
+    "mercato frammentato":
+      "fragmented market",
+    "mercato intermedio":
+      "intermediate market",
+    "fuori scala":
+      "off the scale",
+    "il margine medio passa per lo zero: il rapporto non è leggibile, ma un margine che cambia segno è il caso limite dell'instabilità":
+      "the mean margin crosses zero, so the ratio cannot be read — but a margin that changes sign is the limiting case of instability",
+    "driver escluso: la società non espone la voce Ricerca e Sviluppo":
+      "driver excluded: the company does not report a Research and Development line",
+    "driver escluso: in questo settore il rischio di sostituzione è trascurabile":
+      "driver excluded: substitution risk is negligible in this sector",
+    "casella lasciata vuota come indica il metodo, e la media si costruisce sui nove driver restanti":
+      "the cell is left blank as the method prescribes, and the average is built on the remaining nine drivers",
+    "spese in R&S ÷ ricavi, media dei tre esercizi":
+      "R&D spend ÷ revenue, average of the three reported years",
+    "driver escluso: capitale investito netto negativo":
+      "driver excluded: negative net invested capital",
+    "cassa netta superiore al capitale impiegato: il numero non dice «nessuna barriera», non dice nulla — casella lasciata vuota":
+      "net cash exceeds capital employed: the number does not say \u201cno barrier\u201d, it says nothing \u2014 the cell is left blank",
+    "patrimonio netto, che nelle finanziarie è il capitale che serve per entrare nel settore":
+      "equity, which in financials is the capital required to enter the business",
+    "Capitale Investito Netto = patrimonio netto + debiti finanziari − cassa":
+      "Net Invested Capital = equity + financial debt − cash",
+    "concessioni e brevetti stanno nella relazione sulla gestione: la fascia è letta sul solo capitale investito, che può sottostimare la barriera, mai gonfiarla":
+      "concessions and patents sit in the management report: the band is read on net invested capital alone, which can understate the barrier but never inflate it",
+    "ISS Shareholder Rights Risk (1 il migliore, 10 il peggiore)":
+      "ISS Shareholder Rights Risk (1 best, 10 worst)",
+    "CV del CEO, track record e giudizio dei dipendenti non sono esposti da fonti gratuite: resta la sola stabilità della governance":
+      "the CEO's CV, track record and employee rating are not published by free sources: only governance stability remains",
+    "esperienza del management e stabilità della governance":
+      "management experience and governance stability",
+    "non esposti da fonti gratuite: valore neutro, da correggere a mano":
+      "not published by free sources: neutral value, to be set by hand",
+    "la ricchezza del proprietario e la natura dei fondi presenti nel capitale non sono desumibili dai dati":
+      "the owner's wealth and the nature of the funds on the register cannot be inferred from the data",
+    "ricavi della divisione principale sul totale":
+      "core-division revenue as a share of total",
+    "stanno nel segment reporting e non sono esposti da fonti gratuite: valore neutro, da correggere a mano":
+      "sits in segment reporting and is not published by free sources: neutral value, to be set by hand",
+    "escluso":
+      "excluded",
+    "Attività Materiali": "Tangible assets",
+    "Attività Immateriali": "Intangible assets",
+    "Attività Finanziarie": "Financial assets",
+    "Attivo Fisso": "Fixed assets",
+    "Capitale Circolante Core": "Core working capital",
+    "Flusso di Cassa Discrezionale": "Discretionary cash flow",
+    "primo anno di stima: crescita attesa oltre il 30%":
+      "first estimate year: expected growth above 30%",
+    "media dei tre esercizi: fatturato volatile":
+      "average of the three reported years: volatile revenue",
+    "ultimo esercizio consuntivo":
+      "last reported year",
+    "ultimo esercizio consuntivo · convertito in euro":
+      "last reported year · converted to euro",
+    "media dei tre esercizi: fatturato volatile · convertito in euro":
+      "average of the three reported years: volatile revenue · converted to euro",
+    "primo anno di stima: crescita attesa oltre il 30% · convertito in euro":
+      "first estimate year: expected growth above 30% · converted to euro",
+    "Sette metriche, ciascuna calcolata anno per anno sui tre esercizi consuntivi e poi mediata, valutate sulle soglie del foglio · score 0-6":
+      "Seven metrics, each computed year by year over the three reported years and then averaged, assessed on the workbook thresholds · score 0-6",
+    "Investimenti fin. a breve (se ragionevolmente liquidabili)":
+      "Short-term financial investments (if reasonably liquid at value)",
+    "tenuti dentro per intero: la cernita fra titoli smobilizzabili e prestiti a terzi sta nelle note al bilancio":
+      "kept in full: telling liquid securities from loans to third parties requires the notes to the accounts",
+    "Nessuna società a forte crescita con un profilo di business da «Stabile» in su.":
+      "No fast-growing company with a business profile of Stable or better.",
+    "Linee \"committed\" non tirate": "Undrawn committed lines",
+    "non desumibile dai dati pubblici: valore neutro, da correggere a mano":
+      "cannot be inferred from public data: neutral value, to be set by hand",
+    "CAGR atteso dei ricavi sui tre anni di stima":
+      "expected revenue CAGR over the three estimate years",
+    "Ebitda margin come indizio di potere di marca":
+      "Ebitda margin as a hint of brand power",
+    "la riconoscibilità del marchio non si misura: qui resta un'approssimazione dichiarata":
+      "brand recognisability cannot be measured: this stays a declared approximation",
+    "beta a 5 anni":
+      "5-year beta",
+    "posizioni corte sul flottante":
+      "short positions on the float",
+    "short interest non pubblicato per questo mercato":
+      "short interest not published for this market",
+    "lo short selling è pratica statunitense: fuori dagli Stati Uniti il driver non ha valore, come dice il metodo":
+      "short selling is a US practice: outside the United States the driver carries no value, as the method states",
+    "Free Cash Flow ÷ Ebitda, media dei tre esercizi":
+      "Free cash flow ÷ Ebitda, average of the three reported years",
+    "ROE medio dei tre esercizi":
+      "average ROE over the three reported years",
+    "rating ESG non esposto da fonti gratuite":
+      "ESG rating not published by free sources",
+    "MSCI lo pubblica solo sul proprio sito, una società alla volta: valore neutro, da correggere a mano":
+      "MSCI publishes it only on its own site, one company at a time: neutral value, to be set by hand",
+    "rendimento annuo composto a 5 anni, dividendi inclusi":
+      "5-year compound annual return, dividends included",
+    "crescita annua del prezzo sulle chiusure d'esercizio disponibili":
+      "annual price growth over the available year-end closes",
+    "Debiti finanziari lordi medi (2 esercizi)":
+      "Average gross financial debt (2 years)",
+    "Tax rate utilizzato: quello prospettico":
+      "Tax rate used: the forward-looking one",
+    "Tax rate utilizzato: aliquota effettiva storica":
+      "Tax rate used: historical effective rate",
+    "le aliquote implicite nelle stime non superano il test del foglio — dentro una banda plausibile e vicine fra loro anno per anno":
+      "the rates implied by the estimates fail the workbook's test — inside a plausible band and close to each other year by year",
     "Media 5y": "5y avg",
     "Media 3y": "3y avg",
     "Multiplo": "Multiple",
@@ -635,6 +759,21 @@
     [/^growth stock \(CAGR atteso (.+?)%\): i multipli storici sono fuorvianti$/,
       function (m, a) { return "growth stock (expected CAGR " + a + "%): historical multiples are misleading"; }],
     [/^comparabili insufficienti \((\d+) peer\)$/, function (m, a) { return "insufficient comparables (" + a + " peers)"; }],
+    [/^Free Cash Flow atteso medio (.+?) contro cassa e titoli a bilancio (.+)$/,
+      function (m, a, b) { return "average expected free cash flow " + a + " against cash and securities on the balance sheet " + b; }],
+    [/^Prossimi 12-18 mesi \((.+?) mln\) · Free Cash Flow atteso dell'esercizio (in corso|successivo), come da metodo$/,
+      function (m, a, b) { return "Next 12 to 18 months (" + a + " mln) · expected free cash flow of the " + (b === "in corso" ? "current" : "following") + " year, as the method prescribes"; }],
+    [/^Parametri finanziari: leverage medio (.+?) e copertura degli interessi (.+?) stanno entrambi oltre le soglie tipiche dei contratti di finanziamento \(debito\/Ebitda sotto 3,5x, Ebitda\/oneri sopra 4,5x\)\. (.+)$/,
+      function (m, a, b) { return "Financial covenants: average leverage " + a + " and interest coverage " + b +
+        " are both beyond the thresholds typical of loan agreements (debt/Ebitda below 3.5x, Ebitda/interest above 4.5x). If the covenants were written that way, banks and bondholders could demand immediate repayment, and non-current debt would count among short-term uses. The wording sits in the annual report and cannot be read from the data."; }],
+    [/^CAGR dei ricavi del (settore|macro-settore) \((\d+) società coperte\)$/,
+      function (m, a, b) { return "revenue CAGR of the " + (a === "settore" ? "industry" : "sector") + " (" + b + " companies covered)"; }],
+    [/^quota in mano a insider e soci strategici · accesso ai mercati (ampio|limitato|non testato)$/,
+      function (m, a) { return "stake held by insiders and strategic shareholders · capital-market access " +
+        (a === "ampio" ? "broad" : a === "limitato" ? "limited" : "untested"); }],
+    [/^(.+) (miliardi|milioni) di euro$/, function (m, a, b) { return "EUR " + a + (b === "miliardi" ? " billion" : " million"); }],
+    [/^quota di fatturato (.+?) · indice di Herfindahl (.+?) sulle (\d+) società coperte$/,
+      function (m, a, b, c) { return "revenue share " + a + " · Herfindahl index " + b + " across the " + c + " companies covered"; }],
     // motivi di esclusione introdotti coi controlli di coerenza fra metodi
     [/^le due stime del valore terminale divergono di (.+?): la loro media non è significativa$/,
       function (m, a) { return "the two terminal value estimates differ by " + a + ": their average is not meaningful"; }],
@@ -646,6 +785,8 @@
       function (m, a, b, c) { return "structural de-rating: current " + a + " " + b + " vs historical average " + c + ": mean reversion is misleading"; }],
     [/^de-rating specifico: EV\/Ebitda corrente (.+?) vs (.+?) implicito dalla retta dei peer — confronto fuorviante$/,
       function (m, a, b) { return "company-specific de-rating: current EV/Ebitda " + a + " vs " + b + " implied by the peer regression line: the comparison is misleading"; }],
+    [/^debito lordo superiore alla capitalizzazione a un costo apparente del (.+?)%: è la raccolta di una captive finance, non debito operativo — il ponte da EV a equity e il WACC non sono affidabili$/,
+      function (m, a) { return "gross debt above the entire market capitalisation at an apparent cost of " + a + "%: this is a captive finance arm's funding, not operating debt — the EV to equity bridge and the WACC are unreliable"; }],
     // prefisso (non ancorato in coda): traduce l'inizio, lascia l'eventuale " · <b>…</b>" successivo
     [/^Sette metriche quantitative \(media dei tre esercizi consuntivi\) valutate sulle soglie del modello · score 0-6/,
       "Seven quantitative metrics (average of the three actual years) assessed on the model thresholds · score 0-6"],
