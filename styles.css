@@ -1245,3 +1245,133 @@ table.pl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .pcl-bench::before { background: repeating-linear-gradient(90deg, var(--text-3) 0 4px, transparent 4px 7px); }
 
 .pl-why { white-space: normal; font-size: 12px; color: var(--text-3); max-width: 340px; }
+
+/* ============================================================
+   Piano — densità da terminale
+   Limitato a #plan.term: il resto del sito resta com'è. L'obiettivo
+   è mettere sotto gli occhi tutto il quadro operativo insieme,
+   quindi righe basse, numeri a spaziatura fissa incolonnati,
+   angoli netti e pannelli con intestazione invece di card.
+   ============================================================ */
+#plan.term {
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  padding-top: 18px;
+}
+
+/* barra di stato */
+.term-bar {
+  display: flex; align-items: stretch; flex-wrap: wrap;
+  border: 1px solid var(--border); border-radius: 4px; background: rgba(255,255,255,0.035);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--text-3); margin-bottom: 10px; overflow: hidden;
+}
+.term-bar > * { display: flex; align-items: center; gap: 7px; padding: 8px 14px; border-right: 1px solid var(--border); }
+.term-bar > *:last-child { border-right: 0; }
+.term-bar b { color: var(--text); font-weight: 700; letter-spacing: 0.03em; }
+.tb-brand { color: var(--blue); font-weight: 800; letter-spacing: 0.12em; }
+.tb-name { color: var(--text-2); text-transform: none; letter-spacing: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-right { margin-left: auto; border-right: 0 !important; border-left: 1px solid var(--border); }
+.tb-btn {
+  background: transparent; border: 1px solid var(--border-strong); color: var(--text-2);
+  border-radius: 3px; padding: 3px 9px; font-family: var(--mono); font-size: 10.5px;
+  letter-spacing: 0.08em; cursor: pointer; margin-left: 4px;
+}
+.tb-btn:first-child { margin-left: 0; }
+.tb-btn:hover { color: var(--text); border-color: var(--text-3); }
+.tb-btn.on { color: var(--blue); border-color: var(--blue); background: rgba(10,132,255,0.12); }
+
+/* striscia dei numeri chiave */
+.term-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  border: 1px solid var(--border); border-radius: 4px; margin-bottom: 10px; overflow: hidden;
+}
+.term-strip > div { padding: 10px 14px; border-right: 1px solid var(--border); }
+.term-strip > div:last-child { border-right: 0; }
+.term-strip span { display: block; font-size: 9.5px; letter-spacing: 0.11em; text-transform: uppercase; color: var(--text-3); }
+.term-strip b {
+  display: block; font-family: var(--mono); font-variant-numeric: tabular-nums;
+  font-size: 19px; font-weight: 600; letter-spacing: -0.01em; margin: 3px 0 1px;
+}
+.term-strip b small { font-size: 12px; color: var(--text-3); font-weight: 500; }
+.term-strip i { font-size: 10px; color: var(--text-3); font-style: normal; font-family: var(--mono); }
+
+/* pannelli */
+#plan.term .panel { border: 1px solid var(--border); border-radius: 4px; background: var(--bg-elev); margin-bottom: 10px; }
+#plan.term .panel-h {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 7px 14px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.03);
+}
+#plan.term .panel-h h3 {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.13em;
+  text-transform: uppercase; color: var(--text-2); margin: 0;
+}
+#plan.term .panel-tools {
+  display: flex; align-items: center; gap: 8px; font-family: var(--mono);
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
+}
+#plan.term .panel-note { padding: 11px 14px 0; margin: 0; font-size: 12px; line-height: 1.55; color: var(--text-3); }
+#plan.term .panel-b { padding: 12px 14px; }
+#plan.term .panel-b.flush { padding: 0; }
+#plan.term .term-p { font-size: 13.5px; line-height: 1.55; color: var(--text-2); margin: 0; }
+#plan.term .term-p.muted { color: var(--text-3); }
+#plan.term .term-fine { font-size: 11px; color: var(--text-3); margin: 10px 0 0; }
+#plan.term .term-ul { margin: 0; padding-left: 17px; }
+#plan.term .term-ul li { font-size: 12.5px; line-height: 1.55; color: var(--text-2); margin-bottom: 6px; }
+#plan.term .term-ul.neg li { color: var(--orange); }
+#plan.term code { font-family: var(--mono); font-size: 11.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 3px; }
+
+/* tabelle compatte */
+#plan.term .pl-table { font-size: 12.5px; }
+#plan.term .pl-table th {
+  padding: 6px 11px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em;
+  background: rgba(255,255,255,0.02); color: var(--text-3);
+}
+#plan.term .pl-table td { padding: 4px 11px; border-bottom: 1px solid rgba(255,255,255,0.045); }
+#plan.term .pl-table td.r, #plan.term .pl-table td.mono {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+#plan.term .pl-table tr.pl-r:hover { background: rgba(10,132,255,0.10); }
+#plan.term .pl-t { display: flex; align-items: baseline; gap: 8px; }
+#plan.term .pl-t b { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.02em; }
+#plan.term .pl-t i {
+  font-style: normal; font-size: 11px; color: var(--text-3);
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#plan.term .pl-logo { width: 17px; height: 17px; border-radius: 3px; align-self: center; }
+#plan.term .pl-why { font-size: 11.5px; max-width: 420px; }
+#plan.term .pstat {
+  font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.09em;
+  padding: 2px 7px; border-radius: 3px;
+}
+
+/* coppie etichetta/valore (i livelli del titolo) */
+#plan.term .kv-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+@media (max-width: 900px) { #plan.term .kv-2 { grid-template-columns: 1fr; } }
+#plan.term table.kv { width: 100%; border-collapse: collapse; }
+#plan.term .kv th {
+  text-align: left; font-weight: 600; font-size: 12.5px; color: var(--text-2);
+  padding: 5px 0; white-space: nowrap;
+}
+#plan.term .kv td {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px;
+  text-align: right; padding: 5px 0 5px 14px; white-space: nowrap;
+}
+#plan.term .kv td.kv-note {
+  text-align: left; font-family: var(--font); font-size: 11px; color: var(--text-3);
+  white-space: normal; width: 45%;
+}
+#plan.term .kv tr { border-bottom: 1px solid rgba(255,255,255,0.045); }
+#plan.term .kv td.on { color: var(--green); }
+#plan.term .kv td.pos { color: var(--green); }
+#plan.term .kv td.neg { color: var(--red); }
+
+/* parametri */
+#plan.term .pp-grid { gap: 12px 16px; }
+#plan.term .pp-f span { font-size: 11px; font-weight: 600; color: var(--text-2); }
+#plan.term .pp-f input { font-family: var(--mono); border-radius: 3px; padding: 7px 10px; font-size: 13px; }
+#plan.term .pp-f i { font-size: 10.5px; }
+
+/* grafici dentro il pannello */
+#plan.term .candles { height: 340px; }
+#plan.term .pc-legend { padding: 8px 14px; margin: 0; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; }
+#plan.term .eqchart { height: 200px; }

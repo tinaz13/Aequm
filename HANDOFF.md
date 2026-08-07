@@ -49,7 +49,7 @@ build/prices.py            scarica 3 anni di barre settimanali da Yahoo (+ indic
 build/test_plan.js         invarianti del piano su tutte le società (node build/test_plan.js) — deve PASSARE
 build/portfolio.js         PORTAFOGLIO AUTOMATICO: applica le regole da solo, ogni giorno (nessun bottone)
 build/test_portfolio.js    test end-to-end del portafoglio su dati reali con prezzi mossi a mano — deve PASSARE
-build/portfolio.config.json  (facoltativo) parametri del portafoglio automatico: l'UNICO posto da cui si cambiano
+build/portfolio.config.json  (facoltativo, ESISTE) parametri del portafoglio automatico: l'UNICO posto da cui si cambiano
 js/portfolio-data.js       stato del portafoglio incorporato (window.TQ_PORTFOLIO)
 data/portfolio.json        stato del portafoglio: posizioni, operazioni, curva di equity
 js/i18n.js                 SELETTORE LINGUA IT/EN: traduce a runtime tutto il DOM (dizionario IT→EN +
@@ -122,6 +122,40 @@ motivazione, es. multipli su growth stock).
   `Plan.DEFAULTS`; "Back to defaults" li azzera.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0t. **(7/8/2026) Piano in stile terminale + DUE BUG SUI PREZZI, seri.**
+   · **BUG 1 — lo storico era traslato su TUTTE e 193 le società.** prices.py
+     riscalava la serie con `prezzo_di_companies.json / ultima_chiusura`, che
+     non è un cambio valuta ma contiene anche lo sfasamento temporale fra le
+     due fonti: Nvidia usciva il 5,6% sotto i prezzi veri, Apple il 2,9%. Ora
+     il fattore è **puramente valutario** (sotto-unità × cambio borsa→bilancio,
+     gli stessi helper di yahoo.py): vale 1 sui titoli americani e le candele
+     coincidono con Yahoo. Solo 20 società su 193 hanno un fattore ≠ 1.
+   · **BUG 2 — il modello lavorava su prezzi di tre giorni prima.** Il job
+     dell'8:46 aveva fallito su 148 società su 193 (Yahoo rifiuta i bilanci a
+     ondate) e build.py, per progetto, TIENE il dato vecchio — trascinandosi
+     dietro anche il prezzo. prices.py ora **riporta l'ultima chiusura in
+     companies.json** (+ campo `priceAt`, e rigenera js/companies-data.js):
+     i bilanci restano quelli dell'ultimo scarico riuscito, il prezzo no.
+     Si disattiva con `--no-price-update`. NB: prices.py ora SCRIVE in
+     companies.json, quindi va sempre DOPO build.py nel job.
+   · **BUG 3 — un titolo uscito per stop veniva ricomprato lo stesso giorno**
+     dal giro dei candidati (le condizioni che lo rendevano "da comprare"
+     erano le stesse di un istante prima). Aggiunta la **quarantena di 30
+     giorni** dopo ogni uscita (`SETUP.coolOffDays`, stato in `S.coolOff`).
+     Trovato dal test, non in produzione.
+   · **Stile terminale** sulla vista Piano (`#plan.term`, CSS in fondo a
+     styles.css): barra di stato, striscia dei numeri chiave, pannelli con
+     intestazione al posto delle card, tabelle a righe basse con numeri a
+     spaziatura fissa incolonnati, sigle (BUY/CONF/HOLD/TRIM/EXIT) al posto
+     delle frasi. Limitato a quella vista: il resto del sito non cambia.
+   · **Grafico**: candele giornaliere + volumi + assi + crosshair, 6M/1A/3A.
+     Su una posizione APERTA disegna e tabella i livelli **congelati**, non
+     quelli ricalcolati oggi — altrimenti la stessa schermata mostrava due
+     "tranche 2" diverse (22,32 nella tabella, 19,69 nell'azione).
+   ⚠️ `build/portfolio.config.json` esiste ed è dell'utente
+   (maxPositions 20, riskPct 2%, tranche 60/40): il portafoglio automatico gira
+   con QUELLO, la vista con i parametri dello screen. Sono due cose diverse
+   apposta, ma quando si legge una posizione aperta vanno mostrati i congelati.
 0s. **(7/8/2026) Il Piano diventa AUTOMATICO e autonomo, con grafico a candele.**
    Tre richieste dell'utente, tutte fatte: (1) non deve premere niente lui,
    (2) grafico di prezzo vero, (3) il Piano fuori dall'analisi fondamentale.

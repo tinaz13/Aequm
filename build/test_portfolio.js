@@ -98,6 +98,11 @@ const stopTrade = S.trades.find(t => t.d === "2026-01-06" && t.t === victim && t
 ok(!!stopTrade, "c'è l'operazione di vendita");
 ok(stopTrade && stopTrade.tag === "stop", "motivata come stop", stopTrade && stopTrade.tag);
 ok(Array.isArray(S.closed) && S.closed.some(c => c.t === victim), "finisce nello storico delle chiuse");
+ok(S.coolOff && S.coolOff[victim] === "2026-01-06", "va in quarantena");
+// il giro dei candidati non deve poterlo ricomprare lo stesso giorno: sarebbe
+// come non avere lo stop
+ok(!S.trades.some(t => t.d === "2026-01-06" && t.t === victim && t.side === "buy"),
+   "non viene ricomprato nella stessa giornata");
 
 // ============================================================
 console.log("\n[4] primo target: alleggerisce, non chiude");
@@ -126,8 +131,15 @@ ok(S.trades.some(t => t.d === "2026-01-08" && t.t === winner && t.tag === "targe
 
 // ============================================================
 console.log("\n[6] prezzo sceso sulla tranche 2: aggiunge");
-const adder = names.find(t => state().positions[t] && state().positions[t].plan.tranches.length > 1);
 S = state();
+// serve una posizione non alleggerita, con esattamente una tranche eseguita e
+// almeno un'altra prevista: sceglierla a indice fisso rendeva il test
+// dipendente dai prezzi del giorno
+const adder = Object.keys(S.positions).find(t => {
+  const p = S.positions[t];
+  return !p.trimmed && p.tranches.length === 1 && p.plan.tranches.length > 1;
+});
+ok(!!adder, "esiste una posizione con una tranche ancora da eseguire", adder);
 const tr2 = S.positions[adder].plan.tranches[1];
 const shBefore2 = S.positions[adder].shares;
 setPrice(adder, tr2.price * 0.99);
@@ -141,24 +153,38 @@ ok(S.trades.some(t => t.d === "2026-01-09" && t.t === adder && t.tag === "tranch
    "l'operazione è etichettata tranche 2");
 
 // ============================================================
-console.log("\n[7] rating crollato: esce anche se il prezzo è buono");
+console.log("\n[7] invalidazioni fondamentali: si esce anche col prezzo a posto");
 S = state();
-const rest = Object.keys(S.positions);
-const sick = rest[0];
+const sick = Object.keys(S.positions).find(t => S.positions[t].shares > 0);
 {
-  // si azzera l'Ebitda: il rating precipita, il modello smette di volerlo
+  // Liquidità critica: si gonfiano gli "altri impieghi" finché l'indice
+  // fonti/impieghi scende sotto 0,80, la soglia oltre la quale il modello
+  // scrive «evitare l'investimento». È l'unica invalidazione che si può
+  // provocare con certezza su QUALSIASI società: azzerare l'Ebitda non basta,
+  // su un titolo con un profilo di business eccellente il rating resta a 9.
   const doc = rj(CO);
-  const c = doc.companies[sick];
-  c.fin.ebitda = c.fin.ebitda.map(() => 1);
-  c.fin.ebit = c.fin.ebit.map(() => -1000);
-  c.fin.netIncome = c.fin.netIncome.map(() => -1000);
+  doc.companies[sick].liquidity.otherUses = 1e9;
   wj(CO, doc);
 }
 run("2026-01-12");
 S = state();
-const exitTrade = S.trades.find(t => t.d === "2026-01-12" && t.t === sick && t.side === "sell");
-ok(!S.positions[sick] || (exitTrade && ["rating", "target", "liquidità"].includes(exitTrade.tag)),
-   `${sick} esce per invalidazione fondamentale`, exitTrade && exitTrade.tag);
+const liqTrade = S.trades.find(t => t.d === "2026-01-12" && t.t === sick && t.side === "sell");
+ok(!!liqTrade && liqTrade.tag === "liquidità", `${sick} esce per liquidità critica`, liqTrade && liqTrade.tag);
+ok(!S.positions[sick], `${sick} non è più in portafoglio`);
+
+// Soglia di rating: si alza a 9,9 dal file di configurazione, così la regola
+// scatta a prescindere dalla società. Verifica insieme la regola di uscita e
+// il fatto che build/portfolio.config.json venga davvero letto.
+fs.writeFileSync(path.join(TMP, "portfolio.config.json"),
+  JSON.stringify({ prefs: { exitRating: 9.9 } }), "utf8");
+const beforeRating = Object.keys(state().positions);
+run("2026-01-13");
+S = state();
+const ratingExits = S.trades.filter(t => t.d === "2026-01-13" && t.tag === "rating");
+ok(ratingExits.length > 0, "alzando la soglia a 9,9 le posizioni escono per rating", ratingExits.length);
+ok(beforeRating.every(t => !S.positions[t] || (S.positions[t].plan.rating >= 9.9)),
+   "resta solo chi supera la nuova soglia");
+fs.rmSync(path.join(TMP, "portfolio.config.json"));
 
 // ============================================================
 console.log("\n[8] coerenza contabile su tutta la storia");
@@ -167,7 +193,8 @@ let cash = S.capital0;
 for (const t of S.trades) cash += (t.side === "buy" ? -t.eur : t.eur) - t.fee;
 ok(Math.abs(cash - S.cash) < 0.02, "la liquidità è la somma esatta di tutte le operazioni",
    `${cash.toFixed(2)} vs ${S.cash.toFixed(2)}`);
-ok(S.equity.length === 6, "un punto di equity per giornata eseguita", S.equity.length);
+ok(S.equity.length === new Set(S.equity.map(e => e.d)).size && S.equity.length >= 6,
+   "un punto di equity per giornata eseguita", S.equity.length);
 ok(S.equity.every(e => e.nav > 0), "il valore non va mai a zero o sotto");
 ok(new Set(S.equity.map(e => e.d)).size === S.equity.length, "nessuna giornata duplicata");
 const negShares = Object.values(S.positions).some(p => p.shares <= 0);

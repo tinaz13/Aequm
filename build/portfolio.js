@@ -49,6 +49,14 @@
    6) SI GIRA UNA VOLTA AL GIORNO E BASTA. Rilanciarlo nello stesso
       giorno non fa nulla: le operazioni non si ripetono.
 
+   7) DOPO UN'USCITA IL TITOLO VA IN QUARANTENA per 30 giorni. Senza
+      questa regola il giro dei candidati ricomprava, nello stesso
+      minuto, il titolo appena chiuso in stop — che è come non avere
+      lo stop, e in più pagando due volte le commissioni. Le
+      condizioni che rendono un titolo "da comprare" sono le stesse
+      che c'erano un istante prima di venderlo: a decidere dev'essere
+      il tempo, non il caso.
+
    Uso:
        node build/portfolio.js                 # esegue la giornata di oggi
        node build/portfolio.js --date 2026-08-10
@@ -90,6 +98,7 @@ const SETUP = {
   feeMin: 2,               // ... con un minimo fisso
   maxPositions: 15,        // oltre questo numero non si segue più niente davvero
   minTicket: 300,          // sotto questa cifra l'operazione costa più di quanto pesa
+  coolOffDays: 30,         // quarantena dopo un'uscita (vedi nota 7)
 };
 
 // Configurazione opzionale: se esiste build/portfolio.config.json i suoi
@@ -132,7 +141,7 @@ function emptyState(today) {
     schema: 1, startedAt: today, updatedAt: null,
     ccy: SETUP.ccy, capital0: SETUP.capital, setup: SETUP, prefs: null, model: null,
     cash: SETUP.capital, positions: {}, trades: [], equity: [],
-    lastPrices: {}, benchIndex: 100, today: [],
+    lastPrices: {}, benchIndex: 100, today: [], coolOff: {},
   };
 }
 
@@ -264,6 +273,8 @@ function main() {
     S.closed = S.closed || [];
     S.closed.push(Object.assign({ t }, pos));
     delete S.positions[t];
+    S.coolOff = S.coolOff || {};
+    S.coolOff[t] = today;                     // quarantena: vedi nota 7 in testa
   };
   const sellPart = (t, frac, why, tag) => {
     const pos = S.positions[t], px = pxOf(t);
@@ -309,8 +320,14 @@ function main() {
   const expo = [1.0, 0.80, 0.55, 0.30][stance.level];
   let budget = nav0 * expo - invested();
 
-  const candidates = Plan.sortPlans(
-    Object.values(plans).filter(p => p.ok && p.status.key === "buy" && !S.positions[p.key]));
+  const coolOff = S.coolOff || {};
+  const inQuarantine = t => {
+    const d = coolOff[t];
+    if (!d) return false;
+    return Math.round((Date.parse(today) - Date.parse(d)) / 86400000) < SETUP.coolOffDays;
+  };
+  const candidates = Plan.sortPlans(Object.values(plans)
+    .filter(p => p.ok && p.status.key === "buy" && !S.positions[p.key] && !inQuarantine(p.key)));
   for (const pl of candidates) {
     if (Object.keys(S.positions).length >= SETUP.maxPositions) break;
     if (budget < SETUP.minTicket) break;
@@ -340,6 +357,8 @@ function main() {
     d: today, nav: r2(nav), cash: r2(S.cash), invested: r2(inv),
     bench: r2(S.benchIndex), n: Object.keys(S.positions).length,
   });
+  for (const [t, d] of Object.entries(S.coolOff || {}))
+    if (Math.round((Date.parse(today) - Date.parse(d)) / 86400000) >= SETUP.coolOffDays) delete S.coolOff[t];
   S.lastPrices = todayPrices;
   S.updatedAt = new Date().toISOString();
   S.today = log;

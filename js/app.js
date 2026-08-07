@@ -829,7 +829,37 @@
   }
 
   // ============================================================
-  // DETTAGLIO DI UN TITOLO (dentro la vista Piano)
+  // RENDERING — densità da terminale
+  // Pannelli con intestazione, niente card arrotondate, numeri a
+  // spaziatura fissa incolonnati, righe alte la metà. Lo scopo è
+  // una cosa sola: far stare sotto gli occhi tutto il quadro
+  // operativo insieme, invece di doverlo scorrere. Lo stile è
+  // limitato a questa vista dalla classe `term` su #plan.
+  // ============================================================
+  const panel = (title, tools, body, note, flush) => `<section class="panel">
+      <div class="panel-h"><h3>${title}</h3>${tools ? `<div class="panel-tools">${tools}</div>` : ""}</div>
+      ${note ? `<p class="panel-note">${note}</p>` : ""}
+      <div class="panel-b${flush ? " flush" : ""}">${body}</div>
+    </section>`;
+
+  // Sigle: in una tabella densa una parola lunga costringe a incolonnare
+  // peggio tutto il resto. Il testo per esteso resta nel tooltip e nel
+  // dettaglio del titolo, dove c'è spazio per leggerlo.
+  const STAT_CODE = { buy: "BUY", add: "ADD", trim: "TRIM", exit: "EXIT", hold: "HOLD",
+                      confirm: "CONF", wait: "WAIT", no: "OUT", na: "N/A" };
+  const ACT_CODE = { exit: "EXIT", trim: "TRIM", add: "ADD", hold: "HOLD" };
+
+  const tag = (code, tone, title) =>
+    `<span class="pstat ${tone}"${title ? ` title="${String(title).replace(/"/g, "&quot;")}"` : ""}>${code}</span>`;
+  const statTag = p => tag(STAT_CODE[p.status.key] || "—", TONE[p.status.tone], L(p.status));
+  const actTag = a => tag(ACT_CODE[a.act], ACT_TONE[a.act], L(a));
+
+  // numeri: niente simbolo di valuta dentro le celle, sta nell'intestazione
+  const n2 = v => (isFinite(v) ? fmtN(v, Math.abs(v) >= 1000 ? 0 : 2) : "—");
+  const nP = v => (isFinite(v) ? (v >= 0 ? "+" : "") + fmtN(v * 100, 1) : "—");
+
+  // ============================================================
+  // DETTAGLIO DI UN TITOLO
   // ============================================================
   function planDetail(t) {
     const c = COMPANIES[t];
@@ -839,122 +869,128 @@
     const data = planBars(t, planRange);
     _chartBars = data ? data.bars : null;
 
-    const head = `<div class="pd-head">
-      <button class="back-btn" id="planBack">← All the plan</button>
-      <div class="pd-title">${logoTile(t, c, "pd-logo")}
-        <div><h2>${c.name}</h2><div class="co-meta">${c.ticker} · ${c.exchange} · ${c.sector.replace(" — ", ", ")}</div></div>
-      </div>
-      <div class="pd-kpis">
-        <div><span>Price</span><b>${fmtPrice(c.price, c.currency)}</b></div>
-        <div><span>Rating</span><b>${fmtN(p.rating, 1)}</b></div>
-        <div><span>Fair value</span><b>${fmtPrice(p.fair, c.currency)}</b><i class="${cls(p.upside)}">${signP(p.upside)}</i></div>
-        ${pos ? `<div><span>Position</span><b class="${cls(pos.pnl)}">${signP(pos.pnlPct)}</b><i>${fmtN(pos.shares, 0)} shares @ ${fmtPrice(pos.avg, c.currency)}</i></div>` : ""}
-      </div>
+    const bar = `<div class="term-bar">
+      <span class="tb-brand">AEQUM · PLAN</span>
+      <span class="tb-item"><b>${c.ticker}</b></span>
+      <span class="tb-item tb-name">${c.name}</span>
+      <span class="tb-item">${c.exchange} · ${c.currency}</span>
+      <span class="tb-item tb-right"><button class="tb-btn" id="planBack">◄ BACK</button></span>
     </div>`;
 
-    const statusCard = pos
-      ? `<div class="card pl-hero pl-${{ exit: "red", trim: "green", add: "blue", hold: "grey" }[act.act]}">
-          <div class="pl-hero-top">
-            <div><h3>What happens next</h3>
-              <div class="pl-status"><span class="pstat ${ACT_TONE[act.act]} big">${ACT_LABEL[act.act]}</span></div></div>
-            <div class="pl-hero-px"><span>held since</span><b>${pos.opened}</b></div>
-          </div>
-          <p class="dg-p">${L(act)}</p>
-          <p class="pl-disc">Decided tonight by the automatic portfolio, on the levels frozen when it opened the position — not on today's recomputed ones.</p>
-        </div>`
-      : `<div class="card pl-hero pl-${p.status.tone}">
-          <div class="pl-hero-top">
-            <div><h3>What the rules say</h3><div class="pl-status">${planStatusChip(p, true)}</div></div>
-            <div class="pl-hero-px"><span>price</span><b>${fmtPrice(p.price, c.currency)}</b></div>
-          </div>
-          <p class="dg-p">${L({ it: p.status.detailIt, en: p.status.detailEn })}</p>
-          ${p.blocks && p.blocks.length ? `<ul class="pl-blocks">${p.blocks.map(b => `<li>${L(b)}</li>`).join("")}</ul>` : ""}
-        </div>`;
+    const strip = `<div class="term-strip">
+      <div><span>Last</span><b>${n2(c.price)}</b><i>${c.currency}</i></div>
+      <div><span>Rating</span><b>${fmtN(p.rating, 1)}</b><i>${pos ? "held since " + pos.opened : p.status.key === "na" ? "—" : L(p.status)}</i></div>
+      <div><span>Fair value</span><b>${n2(p.fair)}</b><i class="${cls(p.upside)}">${nP(p.upside)}%</i></div>
+      ${pos
+        ? `<div><span>Stop</span><b class="neg">${n2(pos.plan.stop)}</b><i>frozen · ${nP(pos.plan.stop / c.price - 1)}% from last</i></div>
+           <div><span>Target</span><b class="pos">${n2(pos.plan.t1)}</b><i>frozen · R/R ${fmtN(pos.plan.rr, 1)}×</i></div>`
+        : p.zone ? `<div><span>Buy zone</span><b>${n2(p.zone.low)} – ${n2(p.zone.high)}</b><i>MoS ${fmtN(p.mos * 100, 0)}%</i></div>
+      <div><span>Stop</span><b class="neg">${n2(p.stop.price)}</b><i>${nP(p.stop.fromPrice)}% from last</i></div>
+      <div><span>Target</span><b class="pos">${n2(p.targets.t1.price)}</b><i>R/R ${fmtN(p.rr, 1)}×</i></div>` : ""}
+      ${pos ? `<div><span>Position</span><b class="${cls(pos.pnl)}">${nP(pos.pnlPct)}%</b><i>${fmtN(pos.shares, 1)} @ ${n2(pos.avg)}</i></div>` : ""}
+    </div>`;
+
+    const verdict = pos
+      ? panel("Next action", actTag(act),
+          `<p class="term-p">${L(act)}</p>
+           <p class="term-fine">Decided by tonight's run on the levels frozen when the position was opened on ${pos.opened} — not on today's recomputed ones.</p>`)
+      : panel("Verdict", statTag(p),
+          `<p class="term-p">${L({ it: p.status.detailIt, en: p.status.detailEn })}</p>
+           ${p.blocks && p.blocks.length ? `<ul class="term-ul neg">${p.blocks.map(b => `<li>${L(b)}</li>`).join("")}</ul>` : ""}`);
 
     const ranges = ["6m", "1y", "3y"].map(r =>
-      `<button data-range="${r}" class="${r === planRange ? "active" : ""}">${{ "6m": "6M", "1y": "1Y", "3y": "3Y" }[r]}</button>`).join("");
+      `<button class="tb-btn ${r === planRange ? "on" : ""}" data-range="${r}">${r.toUpperCase()}</button>`).join("");
 
-    const chart = `<div class="card">
-      <div class="pd-chart-head">
-        <div><h3>Price</h3><div class="card-sub">${data ? data.label : ""}${data && !data.ohlc ? " — weekly bars carry no open or volume, so the three-year view is a line" : ""} · ${c.currency}</div></div>
-        <div class="seg pd-range" id="planRange">${ranges}</div>
-      </div>
-      ${candleChart(p, data)}
-      <div class="pc-legend">
-        <span class="pcl pcl-zone">buy zone</span><span class="pcl pcl-t1">first target</span>
+    // il grafico disegna i livelli su cui si agisce davvero
+    const drawn = pos
+      ? Object.assign({}, p, { zone: pos.plan.zone, stop: { price: pos.plan.stop },
+                               targets: { t1: { price: pos.plan.t1 }, t2: { price: pos.plan.t2 } } })
+      : p;
+    const chart = panel("Price", `<span id="planRange">${ranges}</span>`,
+      candleChart(drawn, data) + `<div class="pc-legend">
+        <span class="pcl pcl-zone">buy zone</span><span class="pcl pcl-t1">target</span>
         <span class="pcl pcl-stop">invalidation</span>
-        ${PORT() && (PORT().trades || []).some(x => x.t === t) ? `<span class="pcl pcl-trade">executed trades</span>` : ""}
-      </div>
-    </div>`;
+        ${PORT() && (PORT().trades || []).some(x => x.t === t) ? `<span class="pcl pcl-trade">executed</span>` : ""}
+        <span class="pc-span">${data ? data.label : ""}${data && !data.ohlc ? " · weekly bars have no open or volume, so this range is a line" : ""}</span>
+      </div>`, null, true);
 
-    const levels = p.zone ? `<div class="card">
-        <h3>The plan</h3>
-        <div class="card-sub">Every level comes from the valuation in the company's own analysis, not from a separate model. Horizon ${p.horizon.months} months — ${L(p.horizon)}.</div>
-        ${planLevels(p)}
-        ${p.anchors && p.anchors.length ? `<ul class="pl-notes">${p.anchors.map(a => `<li>${L(a)}</li>`).join("")}</ul>` : ""}
-      </div>
-      <div class="card">
-        <h3>Margin of safety: ${fmtP(p.mos, 0)}</h3>
-        <div class="card-sub">How far below fair value buying starts, and why exactly that far.</div>
-        <ul class="pl-mos">${p.mosParts.map(x =>
-          `<li><span>${L(x)}</span><b class="${x.v >= 0 ? "neg" : "pos"}">${x.v >= 0 ? "+" : ""}${fmtP(x.v, 1)}</b></li>`).join("")}</ul>
-      </div>
-      <div class="card">
-        <h3>What would end this position</h3>
-        <div class="card-sub">Declared in advance, so the decision to sell isn't taken while the price is moving.</div>
-        <ul class="pl-inval">${p.invalidation.map(i => `<li>${L(i)}</li>`).join("")}</ul>
-      </div>` : "";
+    const kv = rows => `<table class="kv">${rows.map(r =>
+      `<tr><th>${r[0]}</th><td class="${r[3] || ""}">${r[1]}</td><td class="kv-note">${r[2] || ""}</td></tr>`).join("")}</table>`;
 
-    const posCard = pos ? `<div class="card">
-      <h3>What the portfolio actually did</h3>
-      <div class="card-sub">Frozen levels: stop ${fmtPrice(pos.plan.stop, c.currency)} · first target ${fmtPrice(pos.plan.t1, c.currency)} · second ${fmtPrice(pos.plan.t2, c.currency)}. They were set on ${pos.plan.d} and no longer move.</div>
-      <div class="pl-tabwrap"><table class="pl-table">
-        <thead><tr><th>Date</th><th>Action</th><th class="r">Shares</th><th class="r">Price</th><th class="r">Amount</th><th>Why</th></tr></thead>
-        <tbody>${(PORT().trades || []).filter(x => x.t === t).map(x => `<tr>
-          <td>${x.d}</td><td><span class="pstat ${x.side === "buy" ? "ps-info" : "ps-neg"}">${x.tag}</span></td>
-          <td class="r">${fmtN(x.sh, 2)}</td><td class="r">${fmtPrice(x.px, x.ccy)}</td>
-          <td class="r">${fmtPrice(x.eur, "EUR", 0)}</td><td class="pl-why">${window.TQ_LANG === "it" ? x.whyIt : x.why}</td></tr>`).join("")}</tbody>
-      </table></div>
-    </div>` : "";
+    // Su una posizione APERTA i livelli da mostrare sono quelli CONGELATI
+    // all'ingresso: sono gli unici su cui il portafoglio agirà. Mostrare quelli
+    // ricalcolati oggi metteva sulla stessa schermata due "tranche 2" diverse —
+    // 22,32 nella tabella e 19,69 nella riga dell'azione — cioè un numero
+    // sbagliato e un modo garantito per non fidarsi più di nessuno dei due.
+    let levels = "", mos = "";
+    if (pos) {
+      const fp = pos.plan, done = pos.tranches.length;
+      levels = panel("Frozen levels", `SET ${fp.d} · HORIZON ${fp.horizonMonths}M`,
+        `<div class="kv-2">
+          ${kv([
+            ["Buy zone", `${n2(fp.zone.low)} – ${n2(fp.zone.high)}`, `fair value ${n2(fp.fair)} at entry`],
+            ...fp.tranches.map((x, i) => [`Tranche ${x.n} · ${fmtN(x.weight * 100, 0)}%`, n2(x.price),
+              i < done ? `filled ${pos.tranches[i].d} · ${fmtN(pos.tranches[i].sh, 1)} sh`
+                       : `${fmtPrice(fp.size * x.weight, "EUR", 0)} pending`,
+              i < done ? "on" : ""]),
+            ["Average cost", n2(pos.avg), `${fmtN(pos.shares, 1)} shares · ${fmtPrice(pos.costEur, "EUR", 0)}`],
+          ])}
+          ${kv([
+            ["Target 1", n2(fp.t1), pos.trimmed ? "reached · position trimmed" : `trim ${fmtN(p.prefs.trim1 * 100, 0)}% · ${nP(fp.t1 / pos.avg - 1)}% from cost`, "pos"],
+            ["Target 2", n2(fp.t2), `${nP(fp.t2 / pos.avg - 1)}% from cost`, "pos"],
+            ["Invalidation", n2(fp.stop), `${nP(fp.stop / pos.avg - 1)}% from cost`, "neg"],
+            ["Reward / risk", fmtN(fp.rr, 1) + "×", "measured at entry"],
+            ["Rating at entry", fmtN(fp.rating, 1), `now ${fmtN(p.rating, 1)} · exit below ${fmtN(p.prefs.exitRating, 1)}`],
+          ])}
+        </div>`,
+        "These are the numbers tonight's run acts on. They were set when the position was opened and no longer move — only the fundamental invalidations are recomputed daily.");
+    } else if (p.zone) {
+      levels = panel("Levels", `HORIZON ${p.horizon.months}M`,
+        `<div class="kv-2">
+          ${kv([
+            ["Buy zone", `${n2(p.zone.low)} – ${n2(p.zone.high)}`, `fair value ${n2(p.fair)} less ${fmtN(p.mos * 100, 0)}% margin of safety`],
+            ...p.tranches.map(x => [`Tranche ${x.n} · ${fmtN(x.weight * 100, 0)}%`, n2(x.price),
+              `${fmtPrice(p.size.byTranche[x.n - 1].value, "EUR", 0)} · ${fmtN(p.size.byTranche[x.n - 1].shares, 0)} sh`,
+              p.price <= x.price ? "on" : ""]),
+            ["Average cost", n2(p.entryRef), "what risk and reward are measured on"],
+          ])}
+          ${kv([
+            ["Target 1", n2(p.targets.t1.price), `fair value · trim ${fmtN(p.targets.t1.trim * 100, 0)}% · ${nP(p.targets.t1.up)}%`, "pos"],
+            ["Target 2", n2(p.targets.t2.price), `${L(p.targets.t2)} · ${nP(p.targets.t2.up)}%`, "pos"],
+            ["Invalidation", n2(p.stop.price), `${nP(p.stop.dist)}% · ${L(p.stop)}`, "neg"],
+            ["Reward / risk", fmtN(p.rr, 1) + "×", `${fmtN(p.rrFull, 1)}× full plan · min ${fmtN(p.prefs.minRR, 1)}×`],
+            ["Size", fmtPrice(p.size.value, "EUR", 0), `${fmtN(p.size.weight * 100, 1)}% of capital · risking ${fmtPrice(p.size.riskBudget, "EUR", 0)}`],
+          ])}
+        </div>
+        ${p.anchors && p.anchors.length ? `<ul class="term-ul">${p.anchors.map(a => `<li>${L(a)}</li>`).join("")}</ul>` : ""}`,
+        "Computed with your screen parameters. The automatic portfolio uses its own, declared in build/portfolio.config.json.");
+      mos = p.mosParts ? panel("Margin of safety", fmtN(p.mos * 100, 0) + "%",
+        `<table class="kv">${p.mosParts.map(x =>
+          `<tr><th>${L(x)}</th><td class="${x.v >= 0 ? "neg" : "pos"}">${x.v >= 0 ? "+" : ""}${fmtN(x.v * 100, 1)}%</td><td></td></tr>`).join("")}</table>`,
+        "How far below fair value buying starts, and why exactly that far.") : "";
+    }
 
-    return head + statusCard + chart + posCard + levels;
-  }
+    const inval = p.invalidation ? panel("What ends this position", null,
+      `<ul class="term-ul">${p.invalidation.map(i => `<li>${L(i)}</li>`).join("")}</ul>`,
+      "Declared in advance, so the decision to sell isn't taken while the price is moving.") : "";
 
-  // ---------- il blocco dei livelli ----------
-  function planLevels(p) {
-    const cur = p.currency, P = p.price;
-    const row = (lab, val, sub, cls) => `<div class="pl-row ${cls || ""}">
-      <span class="pl-lab">${lab}</span><span class="pl-val">${val}</span><span class="pl-sub">${sub || ""}</span></div>`;
-    const tr = p.tranches.map(t => row(
-      `Tranche ${t.n} · ${fmtP(t.weight, 0)}`,
-      fmtPrice(t.price, cur),
-      `${fmtPrice(p.size.byTranche[t.n - 1].value, "EUR", 0)} · ${fmtN(p.size.byTranche[t.n - 1].shares, 0)} shares`,
-      P <= t.price ? "on" : "")).join("");
-    return `<div class="pl-grid">
-      <div class="pl-col">
-        <div class="pl-head">Entry</div>
-        ${row("Buy zone", `${fmtPrice(p.zone.low, cur)} – ${fmtPrice(p.zone.high, cur)}`,
-              `fair value ${fmtPrice(p.fair, cur)} less a ${fmtP(p.mos, 0)} margin of safety`)}
-        ${tr}
-        ${row("Average cost if filled", fmtPrice(p.entryRef, cur), "the number risk and reward are measured on")}
-      </div>
-      <div class="pl-col">
-        <div class="pl-head">Exit</div>
-        ${row("First target", fmtPrice(p.targets.t1.price, cur), `fair value · trim ${fmtP(p.targets.t1.trim, 0)} · ${signP(p.targets.t1.up)} from average cost`, "t1")}
-        ${row("Second target", fmtPrice(p.targets.t2.price, cur), `${L(p.targets.t2)} · ${signP(p.targets.t2.up)}`, "t2")}
-        ${row("Invalidation", fmtPrice(p.stop.price, cur), `${signP(p.stop.dist)} from average cost · ${L(p.stop)}`, "stop")}
-        ${row("Reward / risk", fmtN(p.rr, 1) + "×", `${fmtN(p.rrFull, 1)}× counting the full plan · minimum ${fmtN(p.prefs.minRR, 1)}×`)}
-        ${row("Position", fmtPrice(p.size.value, "EUR", 0), `${fmtP(p.size.weight, 1)} of capital · ${fmtN(p.size.shares, 0)} shares · risking ${fmtPrice(p.size.riskBudget, "EUR", 0)}`)}
-      </div>
-    </div>`;
-  }
+    const trades = PORT() ? (PORT().trades || []).filter(x => x.t === t) : [];
+    const log = trades.length ? panel("Executed", `${trades.length} FILL${trades.length > 1 ? "S" : ""}`,
+      `<div class="pl-tabwrap"><table class="pl-table">
+        <thead><tr><th>Date</th><th>Action</th><th class="r">Shares</th><th class="r">Price</th><th class="r">EUR</th><th class="r">Fee</th><th>Why</th></tr></thead>
+        <tbody>${trades.map(x => `<tr>
+          <td class="mono">${x.d}</td><td>${tag(x.tag.toUpperCase(), x.side === "buy" ? "ps-info" : "ps-neg")}</td>
+          <td class="r">${fmtN(x.sh, 2)}</td><td class="r">${n2(x.px)}</td>
+          <td class="r">${fmtN(x.eur, 0)}</td><td class="r">${fmtN(x.fee, 2)}</td>
+          <td class="pl-why">${window.TQ_LANG === "it" ? x.whyIt : x.why}</td></tr>`).join("")}</tbody>
+      </table></div>`,
+      pos ? `Frozen levels — stop ${n2(pos.plan.stop)} · target 1 ${n2(pos.plan.t1)} · target 2 ${n2(pos.plan.t2)}, set on ${pos.plan.d} and no longer moving.` : null, true) : "";
 
-  function planStatusChip(p, big) {
-    return `<span class="pstat ${TONE[p.status.tone]} ${big ? "big" : ""}">${L(p.status)}</span>`;
+    return bar + strip + verdict + chart + log + levels + mos + inval;
   }
 
   // ============================================================
-  // ELENCO: il portafoglio automatico + i candidati
+  // ELENCO: portafoglio automatico + candidati
   // ============================================================
   function renderPlan() {
     const box = $("#planBody");
@@ -963,94 +999,92 @@
       box.innerHTML = `<div class="empty-note">Price history missing: run <code>python3 build/prices.py</code>, then reload.</div>`;
       return;
     }
-    const upd = $("#planUpd");
-    if (planTicker) {
-      if (upd) upd.textContent = planTicker;
-      box.innerHTML = planDetail(planTicker);
+    if (planTicker) { box.innerHTML = planDetail(planTicker); return; }
+
+    const S = PORT();
+    const plans = getTickers().map(t => { try { return planFor(t); } catch (e) { return null; } }).filter(Boolean);
+    const last = S && S.equity.length ? S.equity[S.equity.length - 1] : null;
+    const stanceNow = planContext().stance;
+
+    const bar = `<div class="term-bar">
+      <span class="tb-brand">AEQUM · PLAN</span>
+      <span class="tb-item">AUTO <b class="pos">${S ? "ON" : "OFF"}</b></span>
+      <span class="tb-item">Last run <b>${last ? last.d : "—"}</b></span>
+      <span class="tb-item">Universe <b>${plans.length}</b></span>
+      <span class="tb-item">Macro <b class="${TONE[stanceNow.stance.color]}">${L(stanceNow.stance).toUpperCase()}</b></span>
+      <span class="tb-item tb-right">Close <b>${(COMPANIES[getTickers()[0]] || {}).priceAt || (window.TQ_PRICES.generatedAt || "").slice(0, 10) || "—"}</b></span>
+    </div>`;
+
+    if (!S) {
+      box.innerHTML = bar + panel("The automatic portfolio hasn't started", null,
+        `<p class="term-p">Run <code>node build/portfolio.js</code> once — from then on the daily job does it by itself. It applies the rules with no button and no confirmation.</p>`);
       return;
     }
 
-    const ctx = planContext();
-    const S = PORT();
-    const plans = getTickers().map(t => { try { return planFor(t); } catch (e) { return null; } }).filter(Boolean);
-    if (upd) upd.textContent = S ? `automatic · last run ${S.equity.length ? S.equity[S.equity.length - 1].d : S.startedAt}` : "";
+    const ret = last.nav / S.capital0 - 1;
+    const bret = (S.benchIndex || 100) / 100 - 1;
+    const held = Object.keys(S.positions);
+    const todayTrades = (S.trades || []).filter(x => x.d === last.d);
 
-    // ---------- il portafoglio ----------
-    let portfolio;
-    if (!S) {
-      portfolio = `<div class="card"><h3>The automatic portfolio hasn't started yet</h3>
-        <div class="card-sub">Run <code>node build/portfolio.js</code> once (the daily job does it on its own from then on). It applies the rules by itself: no button, no confirmation.</div></div>`;
-    } else {
-      const last = S.equity[S.equity.length - 1] || { nav: S.capital0, cash: S.cash, invested: 0, n: 0 };
-      const ret = last.nav / S.capital0 - 1;
-      const bret = (S.benchIndex || 100) / 100 - 1;
-      const held = Object.keys(S.positions);
-      const todayTrades = (S.trades || []).filter(t => t.d === last.d);
+    const strip = `<div class="term-strip">
+      <div><span>NAV</span><b>${fmtN(last.nav, 0)}</b><i>${S.ccy} · from ${fmtN(S.capital0, 0)}</i></div>
+      <div><span>Return</span><b class="${cls(ret)}">${nP(ret)}%</b><i>since ${S.startedAt}</i></div>
+      <div><span>Universe</span><b class="${cls(bret)}">${nP(bret)}%</b><i>equal weight benchmark</i></div>
+      <div><span>Excess</span><b class="${cls(ret - bret)}">${nP(ret - bret)}%</b><i>what selection added</i></div>
+      <div><span>Positions</span><b>${held.length}<small>/${S.setup.maxPositions}</small></b><i>${(S.closed || []).length} closed</i></div>
+      <div><span>Invested</span><b>${fmtN(last.invested, 0)}</b><i>${fmtN((last.invested / last.nav) * 100, 0)}% of NAV</i></div>
+      <div><span>Cash</span><b>${fmtN(last.cash, 0)}</b><i>left over by risk sizing</i></div>
+    </div>`;
 
-      const heldRows = held.map(t => {
-        const pos = portPosition(t), c = COMPANIES[t];
-        if (!pos || !c) return "";
-        const live = planFor(t);
-        const act = heldAction(t, live);
-        return `<tr class="pl-r" data-go="${t}">
-          <td class="pl-t">${logoTile(t, c, "pl-logo")}<div><b>${c.ticker}</b><i>${c.name}</i></div></td>
-          <td class="r">${fmtN(pos.shares, 1)}</td>
-          <td class="r">${fmtPrice(pos.avg, c.currency)}</td>
-          <td class="r">${fmtPrice(c.price, c.currency)}</td>
-          <td class="r">${fmtPrice(pos.value, "EUR", 0)}</td>
-          <td class="r ${cls(pos.pnl)}">${signP(pos.pnlPct)}</td>
-          <td class="r neg">${fmtPrice(pos.plan.stop, c.currency)}</td>
-          <td class="r pos">${fmtPrice(pos.plan.t1, c.currency)}${pos.trimmed ? " ✓" : ""}</td>
-          <td><span class="pstat ${ACT_TONE[act.act]}">${ACT_LABEL[act.act]}</span></td>
-        </tr>`;
-      }).join("");
+    // ---- posizioni ----
+    const heldRows = Plan.sortPlans(plans.filter(p => held.includes(p.key))).map(p => {
+      const pos = portPosition(p.key), c = COMPANIES[p.key];
+      if (!pos || !c) return "";
+      const act = heldAction(p.key, p);
+      return `<tr class="pl-r" data-go="${p.key}">
+        <td class="pl-t">${logoTile(p.key, c, "pl-logo")}<b>${c.ticker}</b><i>${c.name}</i></td>
+        <td class="r">${fmtN(p.rating, 1)}</td>
+        <td class="r">${fmtN(pos.shares, 1)}</td>
+        <td class="r">${n2(pos.avg)}</td>
+        <td class="r">${n2(c.price)}</td>
+        <td class="r">${fmtN(pos.value, 0)}</td>
+        <td class="r ${cls(pos.pnl)}">${nP(pos.pnlPct)}%</td>
+        <td class="r neg">${n2(pos.plan.stop)}</td>
+        <td class="r pos">${n2(pos.plan.t1)}${pos.trimmed ? "✓" : ""}</td>
+        <td class="r">${pos.opened}</td>
+        <td>${actTag(act)}</td>
+      </tr>`;
+    }).join("");
 
-      portfolio = `<div class="card pl-intro">
-          <h3>The portfolio runs itself</h3>
-          <div class="card-sub">Every morning, after the data refresh, the rules are applied without anyone confirming anything: tranches are opened when a price enters its buy zone, positions are trimmed at fair value and closed on stops or when the thesis breaks. What you see below is what it did, not what it suggests. It is a paper portfolio — it places no orders and moves no money.</div>
-          <div class="pl-expo-grid">
-            <div><span>Value</span><b>${fmtPrice(last.nav, "EUR", 0)}</b><i>from ${fmtPrice(S.capital0, "EUR", 0)} on ${S.startedAt}</i></div>
-            <div><span>Return</span><b class="${cls(ret)}">${signP(ret)}</b><i>same universe, equal weight ${signP(bret)}</i></div>
-            <div><span>Positions</span><b>${held.length}</b><i>max ${S.setup.maxPositions}</i></div>
-            <div><span>Invested</span><b>${fmtPrice(last.invested, "EUR", 0)}</b><i>${fmtP(last.invested / last.nav, 0)} of the portfolio</i></div>
-            <div><span>Cash</span><b>${fmtPrice(last.cash, "EUR", 0)}</b><i>what the risk rules left uninvested</i></div>
-          </div>
-        </div>
+    const positions = held.length ? panel("Positions", `${held.length} OPEN`,
+      `<div class="pl-tabwrap"><table class="pl-table">
+        <thead><tr><th>Ticker</th><th class="r">Rtg</th><th class="r">Shares</th><th class="r">Cost</th><th class="r">Last</th>
+        <th class="r">Value €</th><th class="r">P&amp;L</th><th class="r">Stop</th><th class="r">Target</th><th class="r">Opened</th><th>Tonight</th></tr></thead>
+        <tbody>${heldRows}</tbody></table></div>`,
+      "Stop and target are the ones frozen when each position was opened — they don't follow the fair value around. The last column is what tonight's run will do.", true) : "";
 
-        <div class="card">
-          <h3>Value against the universe</h3>
-          <div class="card-sub">The benchmark is the same universe equally weighted, not an index: it measures what the selection is worth, separated from the direction of the market.</div>
-          ${equityChart(S)}
-        </div>
+    // ---- operazioni del giorno ----
+    const blotter = panel("Blotter", last.d,
+      todayTrades.length ? `<div class="pl-tabwrap"><table class="pl-table">
+        <thead><tr><th>Ticker</th><th>Action</th><th class="r">Shares</th><th class="r">Price</th><th class="r">EUR</th><th class="r">Fee</th><th>Why</th></tr></thead>
+        <tbody>${todayTrades.map(x => {
+          const c = COMPANIES[x.t];
+          return `<tr class="pl-r" data-go="${x.t}">
+            <td class="pl-t">${c ? logoTile(x.t, c, "pl-logo") : ""}<b>${c ? c.ticker : x.t}</b></td>
+            <td>${tag(x.tag.toUpperCase(), x.side === "buy" ? "ps-info" : "ps-neg")}</td>
+            <td class="r">${fmtN(x.sh, 2)}</td><td class="r">${n2(x.px)}</td>
+            <td class="r">${fmtN(x.eur, 0)}</td><td class="r">${fmtN(x.fee, 2)}</td>
+            <td class="pl-why">${window.TQ_LANG === "it" ? x.whyIt : x.why}</td></tr>`;
+        }).join("")}</tbody></table></div>`
+        : `<p class="term-p muted">No trades. On most days the right move is none: the rules only act when a price crosses a level.</p>`,
+      null, todayTrades.length > 0);
 
-        <div class="card">
-          <h3>What it did on ${last.d}</h3>
-          ${todayTrades.length ? `<div class="pl-tabwrap"><table class="pl-table">
-            <thead><tr><th>Company</th><th>Action</th><th class="r">Shares</th><th class="r">Price</th><th class="r">Amount</th><th>Why</th></tr></thead>
-            <tbody>${todayTrades.map(x => {
-              const c = COMPANIES[x.t];
-              return `<tr class="pl-r" data-go="${x.t}">
-                <td class="pl-t">${c ? logoTile(x.t, c, "pl-logo") : ""}<div><b>${c ? c.ticker : x.t}</b></div></td>
-                <td><span class="pstat ${x.side === "buy" ? "ps-info" : "ps-neg"}">${x.tag}</span></td>
-                <td class="r">${fmtN(x.sh, 2)}</td><td class="r">${fmtPrice(x.px, x.ccy)}</td>
-                <td class="r">${fmtPrice(x.eur, "EUR", 0)}</td>
-                <td class="pl-why">${window.TQ_LANG === "it" ? x.whyIt : x.why}</td></tr>`;
-            }).join("")}</tbody></table></div>`
-            : `<div class="empty-note">Nothing. On most days the right move is none: the rules only act when a price crosses a level.</div>`}
-        </div>
+    // ---- curva ----
+    const curve = panel("NAV vs universe", "BASE 100", equityChart(S),
+      "The benchmark is the same universe equally weighted, not an index: it measures what the selection is worth, separated from the direction of the market.");
 
-        ${held.length ? `<div class="card">
-          <h3>What it holds</h3>
-          <div class="card-sub">Stop and target are the ones frozen when each position was opened — they don't follow the fair value around. The last column is what tonight's run will do.</div>
-          <div class="pl-tabwrap"><table class="pl-table">
-            <thead><tr><th>Company</th><th class="r">Shares</th><th class="r">Cost</th><th class="r">Price</th>
-            <th class="r">Value</th><th class="r">P&amp;L</th><th class="r">Stop</th><th class="r">Target</th><th>Tonight</th></tr></thead>
-            <tbody>${heldRows}</tbody></table></div>
-        </div>` : ""}`;
-    }
-
-    // ---------- candidati ----------
-    const heldSet = S ? new Set(Object.keys(S.positions)) : new Set();
+    // ---- candidati ----
+    const heldSet = new Set(held);
     const acting = Plan.sortPlans(plans.filter(p => ["buy", "confirm"].includes(p.status.key) && !heldSet.has(p.key)));
     const waiting = Plan.sortPlans(plans.filter(p => p.ok && p.status.key === "wait" && !heldSet.has(p.key)))
       .sort((a, b) => (b.zone.high / b.price) - (a.zone.high / a.price));
@@ -1058,69 +1092,63 @@
     const rowFor = p => {
       const c = COMPANIES[p.key];
       return `<tr class="pl-r" data-go="${p.key}">
-        <td class="pl-t">${logoTile(p.key, c, "pl-logo")}<div><b>${p.ticker}</b><i>${c.name}</i></div></td>
+        <td class="pl-t">${logoTile(p.key, c, "pl-logo")}<b>${p.ticker}</b><i>${c.name}</i></td>
         <td class="r">${fmtN(p.rating, 1)}</td>
-        <td class="r">${fmtPrice(p.price, p.currency)}</td>
-        <td class="r">${fmtPrice(p.zone.low, p.currency)} – ${fmtPrice(p.zone.high, p.currency)}</td>
-        <td class="r neg">${fmtPrice(p.stop.price, p.currency)}</td>
-        <td class="r pos">${fmtPrice(p.targets.t1.price, p.currency)}</td>
+        <td class="r">${n2(p.price)}</td>
+        <td class="r">${n2(p.zone.low)} – ${n2(p.zone.high)}</td>
+        <td class="r">${fmtN(p.zone.high / p.price - 1 >= 0 ? 0 : (p.zone.high / p.price - 1) * 100, 1)}%</td>
+        <td class="r neg">${n2(p.stop.price)}</td>
+        <td class="r pos">${n2(p.targets.t1.price)}</td>
+        <td class="r ${cls(p.upside)}">${nP(p.upside)}%</td>
         <td class="r">${fmtN(p.rr, 1)}×</td>
-        <td class="r">${fmtP(p.size.weight, 1)}</td>
-        <td>${planStatusChip(p)}</td>
+        <td class="r">${fmtN(p.size.weight * 100, 1)}%</td>
+        <td>${statTag(p)}</td>
       </tr>`;
     };
     const table = rows => rows.length ? `<div class="pl-tabwrap"><table class="pl-table">
-        <thead><tr><th>Company</th><th class="r">Rating</th><th class="r">Price</th><th class="r">Buy zone</th>
-        <th class="r">Stop</th><th class="r">Target</th><th class="r">R/R</th><th class="r">Weight</th><th>Status</th></tr></thead>
+        <thead><tr><th>Ticker</th><th class="r">Rtg</th><th class="r">Last</th><th class="r">Buy zone</th><th class="r">To zone</th>
+        <th class="r">Stop</th><th class="r">Target</th><th class="r">Upside</th><th class="r">R/R</th><th class="r">Wgt</th><th>Status</th></tr></thead>
         <tbody>${rows.map(rowFor).join("")}</tbody></table></div>` : "";
 
-    // ---------- parametri ----------
+    const candidates = panel("Candidates", `${acting.length} ACTIONABLE`,
+      table(acting) || `<p class="term-p muted">Nothing is in its buy zone today. That is a result, not an error.</p>`,
+      "Price inside the buy zone. CONF means cheap but still falling: the rules wait until the decline stops. These are the names the next run picks from, in this order.",
+      acting.length > 0);
+
+    const near = panel("Closest to the zone", `${waiting.length} WATCHED`,
+      table(waiting.slice(0, 15)),
+      "They pass every filter but the price hasn't fallen enough to cover the margin of safety. Sorted by how little is missing.", true);
+
+    // ---- parametri ----
     const num = (id, lab, v, step, sub) =>
       `<label class="pp-f"><span>${lab}</span><input type="number" id="${id}" value="${v}" step="${step}" min="0"><i>${sub || ""}</i></label>`;
-    const params = `<div class="card pl-params">
-      <h3>Your parameters</h3>
-      <div class="card-sub">These change the candidate lists you are looking at. They do <b>not</b> change the automatic portfolio: that one runs on its own declared rules, in <code>build/portfolio.config.json</code>, so that its track record stays comparable over time.</div>
-      <div class="pp-grid">
-        ${num("ppCapital", "Capital", PREFS.capital, 1000, "the base for sizing")}
-        ${num("ppRisk", "Risk per position", (PREFS.riskPct * 100).toFixed(2), 0.25, "% of capital lost if the stop is hit")}
+    const params = panel("Screen parameters", `<button class="tb-btn" id="ppReset">RESET</button>`,
+      `<div class="pp-grid">
+        ${num("ppCapital", "Capital", PREFS.capital, 1000, "base for sizing")}
+        ${num("ppRisk", "Risk / position", (PREFS.riskPct * 100).toFixed(2), 0.25, "% lost if the stop is hit")}
         ${num("ppMaxW", "Max weight", (PREFS.maxWeight * 100).toFixed(0), 1, "% of capital in one name")}
-        ${num("ppMinR", "Minimum rating", PREFS.minRating, 0.5, "below this, no new position")}
-        ${num("ppMinU", "Minimum upside", (PREFS.minUpside * 100).toFixed(0), 5, "% versus fair value")}
-        ${num("ppMinRR", "Minimum reward/risk", PREFS.minRR, 0.1, "below this the plan says no")}
-        ${num("ppMos", "Base margin of safety", (PREFS.mosBase * 100).toFixed(0), 1, "% before the adjustments")}
-        ${num("ppTrim", "Trim at first target", (PREFS.trim1 * 100).toFixed(0), 5, "% of the position")}
-      </div>
-      <div class="pp-acts"><button class="btn-ghost" id="ppReset">Back to defaults</button></div>
-    </div>`;
+        ${num("ppMinR", "Min rating", PREFS.minRating, 0.5, "below this, no new position")}
+        ${num("ppMinU", "Min upside", (PREFS.minUpside * 100).toFixed(0), 5, "% versus fair value")}
+        ${num("ppMinRR", "Min reward/risk", PREFS.minRR, 0.1, "below this the plan says no")}
+        ${num("ppMos", "Base margin", (PREFS.mosBase * 100).toFixed(0), 1, "% before adjustments")}
+        ${num("ppTrim", "Trim at T1", (PREFS.trim1 * 100).toFixed(0), 5, "% of the position")}
+      </div>`,
+      "These change the lists above, which are yours to browse. They do <b>not</b> change the automatic portfolio: that one runs on its own declared rules, in <code>build/portfolio.config.json</code>, so its record stays comparable over time.");
 
-    box.innerHTML = `
-      ${portfolio}
-      <div class="card">
-        <h3>Next candidates${acting.length ? ` · ${acting.length}` : ""}</h3>
-        <div class="card-sub">Price inside the buy zone. Those "awaiting confirmation" are cheap but still falling: the rules wait until the decline stops. These are the names the next run will pick from, in this order.</div>
-        ${table(acting) || `<div class="empty-note">Nothing is in its buy zone today. That is a result, not an error.</div>`}
-      </div>
-      <div class="card">
-        <h3>Closest to the zone${waiting.length ? ` · ${waiting.length}` : ""}</h3>
-        <div class="card-sub">They pass every filter but the price hasn't fallen enough to cover the margin of safety. Sorted by how little is missing.</div>
-        ${table(waiting.slice(0, 15))}
-      </div>
-      ${params}
-      <div class="card">
-        <h3>How it decides</h3>
-        <ul class="tr-meth">
-          <li><b>The anchor is value, the chart is only timing.</b> The buy zone is the fair value from the three valuation methods, less a margin of safety. Moving averages and supports only decide <i>when</i> to enter that zone, never <i>whether</i> a stock is worth owning.</li>
-          <li><b>The margin of safety is not fixed.</b> It widens with the stock's own volatility, with a hostile macro backdrop and with a low rating; it narrows on quality.</li>
-          <li><b>Never above the market.</b> When a stock is so cheap that the value-derived level sits above the current price, the zone re-anchors to the price.</li>
-          <li><b>Buying happens in tranches</b>, so the average cost is an average instead of a bet on one day.</li>
-          <li><b>Levels freeze at entry.</b> Stop and targets are set when the position opens and never move again: a stop that follows the fair value around is not a stop. What stays live are the fundamental invalidations — rating, liquidity, target below cost — because those say the thesis broke, not that the price moved.</li>
-          <li><b>Size comes from risk.</b> The same amount is risked on every position, so a wider stop means fewer shares. The cash left over is a consequence of that arithmetic, not a call on the market.</li>
-          <li><b>Costs are counted.</b> Every trade pays ${fmtP(((S && S.setup) || { feePct: 0.001 }).feePct, 2)} with a ${fmtPrice(((S && S.setup) || { feeMin: 2 }).feeMin, "EUR", 0)} minimum. A simulation without costs is a brochure.</li>
-          <li><b>No backfill.</b> The portfolio started empty on its first run. Replaying the past with today's financials would produce a beautiful and completely false curve.</li>
-          <li><b>It executes at the close of the days it runs.</b> No intraday: a level touched and recovered inside one session is never seen.</li>
-        </ul>
-        <p class="pl-disc">A rules engine, not investment advice. It places no orders and moves no money.</p>
-      </div>`;
+    const method = panel("How it decides", null, `<ul class="term-ul">
+        <li><b>Value is the anchor, the chart is only timing.</b> The buy zone is the fair value from the three valuation methods, less a margin of safety. Averages and supports decide <i>when</i> to enter, never <i>whether</i> a stock is worth owning.</li>
+        <li><b>The margin of safety is not fixed.</b> It widens with the stock's volatility, with a hostile macro backdrop and with a low rating; it narrows on quality.</li>
+        <li><b>Never above the market.</b> When a stock is so cheap that the value-derived level sits above the price, the zone re-anchors to the price.</li>
+        <li><b>Entries are staged</b>, so the average cost is an average instead of a bet on one day.</li>
+        <li><b>Levels freeze at entry.</b> A stop that follows the fair value around is not a stop. What stays live are the fundamental invalidations — rating, liquidity, target below cost — because those say the thesis broke, not that the price moved.</li>
+        <li><b>Size comes from risk.</b> The same amount is risked on every position, so a wider stop means fewer shares. The leftover cash is a consequence of that arithmetic, not a call on the market.</li>
+        <li><b>Costs are counted.</b> Every fill pays ${fmtN(S.setup.feePct * 100, 2)}% with a ${fmtN(S.setup.feeMin, 0)} ${S.ccy} minimum.</li>
+        <li><b>No backfill.</b> The portfolio started empty on ${S.startedAt}. Replaying the past with today's financials would produce a beautiful and completely false curve.</li>
+        <li><b>It executes at the close of the days it runs.</b> No intraday: a level touched and recovered inside one session is never seen.</li>
+      </ul>
+      <p class="term-fine">A rules engine, not investment advice. It places no orders and moves no money.</p>`);
+
+    box.innerHTML = bar + strip + positions + blotter + curve + candidates + near + params + method;
   }
 
   // ---------- interazioni della vista Piano ----------
