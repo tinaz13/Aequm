@@ -19,7 +19,7 @@ US_TICKERS = [
     # --- Ulteriori large/mid cap (per ampliare l'universo giorno per giorno) ---
     # Technology & Semiconductors
     "MU", "AMAT", "LRCX", "ADI", "NOW", "INTU", "PANW", "SNPS", "CDNS", "KLAC",
-    "MRVL", "FTNT", "ANET", "DELL", "HPQ", "PLTR", "UBER", "ABNB", "SHOP", "SQ",
+    "MRVL", "FTNT", "ANET", "DELL", "HPQ", "PLTR", "UBER", "ABNB", "SHOP", "XYZ",
     # Consumer & Retail
     "LOW", "TGT", "BKNG", "CMG", "MDLZ", "CL", "KHC", "MO", "PM", "EL", "F", "GM",
     # Health care
@@ -28,6 +28,10 @@ US_TICKERS = [
     "WFC", "MS", "C", "BLK", "SCHW", "SPGI", "PYPL", "COF", "BX",
     # Energy / Industrials / Materials
     "COP", "SLB", "EOG", "PSX", "MPC", "LMT", "RTX", "UPS", "DE", "UNP", "LIN", "NEE",
+    # Real estate / retail: erano finite in companies.json senza stare in questa
+    # lista, quindi i loro bilanci non venivano più aggiornati da nessuno —
+    # build.py itera SOLO su questi elenchi. Ora la run segnala gli "orfani".
+    "SPG", "GME",
 ]
 
 # Principali società europee (FTSE MIB, CAC 40, DAX, IBEX, AEX, SMI…)
@@ -41,6 +45,10 @@ US_TICKERS = [
 # più i grandi nomi svizzeri e britannici), non l'intero listino. È la lista
 # usata di default con la fonte Yahoo (--source yahoo), scelta per avere le
 # aziende che contano davvero invece di centinaia di small cap.
+# ATTENZIONE ai ticker che cambiano: Block è passata da SQ a XYZ e Roche da
+# ROG.SW a RO.SW. Yahoo non reindirizza, risponde 404 — e build.py, tenendo il
+# dato vecchio quando un titolo fallisce, li lasciava congelati per sempre
+# senza che nulla lo dicesse. Ora la run elenca le società non aggiornate.
 # Simboli nel formato Yahoo: .MI Milano · .PA Parigi · .DE Francoforte
 # .AS Amsterdam · .MC Madrid · .SW Zurigo · .L Londra · .CO Copenaghen
 # ----------------------------------------------------------------------
@@ -59,7 +67,7 @@ EUROPE_BLUE_CHIPS = [
     # Spagna / Portogallo
     "ITX.MC", "SAN.MC", "IBE.MC", "BBVA.MC", "TEF.MC", "AENA.MC",
     # Svizzera
-    "NESN.SW", "ROG.SW", "NOVN.SW", "UBSG.SW", "ZURN.SW", "ABBN.SW", "CFR.SW",
+    "NESN.SW", "RO.SW", "NOVN.SW", "UBSG.SW", "ZURN.SW", "ABBN.SW", "CFR.SW",
     # Regno Unito
     "AZN.L", "SHEL.L", "HSBA.L", "ULVR.L", "BP.L", "GSK.L", "RIO.L",
     "DGE.L", "BATS.L", "LSEG.L", "REL.L", "NG.L",
@@ -91,7 +99,7 @@ EUROPE_TICKERS = [
     "ASML.AS", "PRX.AS", "ADYEN.AS", "HEIA.AS", "PHIA.AS", "INGA.AS",
     "AD.AS", "WKL.AS", "ABI.BR", "KBC.BR",
     # --- Svizzera ---
-    "NESN.SW", "ROG.SW", "NOVN.SW", "UHR.SW", "ZURN.SW", "ABBN.SW",
+    "NESN.SW", "RO.SW", "NOVN.SW", "UHR.SW", "ZURN.SW", "ABBN.SW",
     "SIKA.SW", "LONN.SW", "GIVN.SW",
     # --- Regno Unito (LSE, suffisso .L) ---
     "SHEL.L", "AZN.L", "HSBA.L", "ULVR.L", "BP.L", "RIO.L", "GSK.L",

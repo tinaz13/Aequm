@@ -16,7 +16,10 @@ export FMP_API_KEY
 export PATH="/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/usr/bin:/bin"
 
 echo "===================== $(date '+%Y-%m-%d %H:%M') ====================="
-python3 build.py --source yahoo --sleep 0.2
+# -u = output non bufferizzato: con le pause di backoff una run può durare
+# mezz'ora, e senza questo il log resta vuoto fino alla fine — cioè proprio
+# quando servirebbe per capire se Yahoo sta rifiutando.
+python3 -u build.py --source yahoo --sleep 0.2
 
 # Validazione strutturale: gira su tutte le società e verifica le invarianti
 # del modello (gerarchia del conto economico, segni delle voci di cassa, scale
@@ -39,11 +42,13 @@ fi
 # Va DOPO build.py, così fotografa i dati appena aggiornati.
 node track.js || true
 
-# Storico settimanale dei prezzi (Yahoo) → vista Piano operativo: zone di
-# ingresso, supporti, volatilità e stop si calcolano da qui. Va DOPO build.py
-# perché riscala ogni serie sulla valuta di bilancio usando il prezzo appena
-# scritto in companies.json.
-python3 prices.py || true
+# Storico dei prezzi (Yahoo) → vista Piano operativo: zone di ingresso,
+# supporti, volatilità, stop e grafico a candele si calcolano da qui.
+# Va DOPO build.py per due motivi: legge l'elenco delle società da
+# companies.json, e ci RISCRIVE dentro l'ultima chiusura di ognuna — così
+# anche le società i cui bilanci build.py non è riuscito ad aggiornare
+# lavorano almeno su un prezzo di oggi.
+python3 -u prices.py || true
 
 # Indicatori macro e fase del ciclo (FRED, nessuna chiave) → vista Macro.
 python3 macro.py || true

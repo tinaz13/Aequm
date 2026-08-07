@@ -122,6 +122,38 @@ motivazione, es. multipli su growth stock).
   `Plan.DEFAULTS`; "Back to defaults" li azzera.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0u. **(7/8/2026) build.py resiste ai rifiuti di Yahoo (era il buco più grosso).**
+   Il problema: yfinance non è un'API ufficiale e Yahoo rifiuta i bilanci **a
+   ondate**, non per titolo — il 7/8 sono fallite le **prime 148 società di
+   fila** e poi hanno funzionato tutte le altre. build.py, per una scelta
+   giusta, tiene il dato vecchio invece di cancellarlo: risultato, tre quarti
+   dell'universo fermo a bilanci di giorni prima **senza che nulla lo dicesse**.
+   Tre rimedi, tutti in `build/build.py`:
+   · **Backoff progressivo**: 5 fallimenti di fila → pausa 30s, oltre i 15 →
+     90s. Serve a lasciar passare l'ondata invece di sprecarci sopra tutta la
+     run. Il job gira di notte, nessuno lo aspetta.
+   · **Passate di recupero**: `--retries` (default 2) ripete la lista dei
+     falliti con `--retry-sleep` (default 3s) fra un titolo e l'altro e una
+     pausa di 60s×tentativo prima di ognuna. Chi fallisce anche lì ha un
+     problema suo (delisting, bilanci mancanti) e tiene l'ultimo dato buono.
+   · **Campo `dataAt`** su ogni società = data dello scarico riuscito, e in
+     coda alla run la riga «bilanci: N/M aggiornati oggi · il più vecchio
+     risale a X giorni fa». Prima una società ferma da tre settimane era
+     indistinguibile da una scaricata la mattina stessa.
+   NB: i **prezzi** sono un problema separato e già risolto — li rinfresca
+   `build/prices.py` a ogni run (campo `priceAt`), anche per le società i cui
+   bilanci non si sono aggiornati.
+   **Cosa ha tirato fuori il primo giro completo** (191/193, contro 45/193 la
+   mattina): due ticker MORTI e due ORFANI, tutti fermi da chissà quando.
+   · `SQ` → **`XYZ`**: Block ha rinominato il ticker, Yahoo risponde 404 e non
+     reindirizza. · `ROG.SW` → **`RO.SW`**: idem per Roche.
+   · `SPG` e `GME` erano in companies.json ma NON negli elenchi di config.py, e
+     build.py itera solo su quelli: prezzi freschi (li fa prices.py) e bilanci
+     fermi per sempre. Aggiunti a `US_TICKERS`.
+   · build.py ora segnala gli **orfani** in coda alla run («N società nei dati
+     ma fuori da config.py»), così il caso non si ripete in silenzio.
+   Universo: **195** società. ⚠️ Le pause di backoff NON sono ancora state
+   verificate sul campo: in quel giro Yahoo non stava rifiutando (0 pause).
 0t. **(7/8/2026) Piano in stile terminale + DUE BUG SUI PREZZI, seri.**
    · **BUG 1 — lo storico era traslato su TUTTE e 193 le società.** prices.py
      riscalava la serie con `prezzo_di_companies.json / ultima_chiusura`, che
@@ -488,6 +520,11 @@ node build/validate.js             # invarianti strutturali dei dati
 
 # aggiornare lo storico prezzi del Piano operativo (Yahoo, nessuna chiave)
 python3 build/prices.py            # ~5 minuti per 193 società, scrive data/prices.json + js/prices-data.js
+
+# rifare i BILANCI quando Yahoo ha rifiutato mezzo universo (guarda la riga
+# "bilanci: N/M aggiornati oggi" in coda alla run per sapere se serve)
+cd "/Users/tommasotinazzi/TINAZ QUANT/build"; python3 build.py --source yahoo --sleep 0.2
+python3 build.py --source yahoo --retries 4 --retry-sleep 6   # insistendo di più
 
 # far girare a mano il portafoglio automatico (di norma lo fa il job alle 08:30)
 node build/portfolio.js            # esegue la giornata di oggi (rilanciarlo non la ripete)

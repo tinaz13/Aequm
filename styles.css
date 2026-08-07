@@ -1269,6 +1269,11 @@ table.pl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .term-bar > *:last-child { border-right: 0; }
 .term-bar b { color: var(--text); font-weight: 700; letter-spacing: 0.03em; }
 .tb-brand { color: var(--blue); font-weight: 800; letter-spacing: 0.12em; }
+.term-bar b.pos { color: var(--green); }
+.term-bar b.neg { color: var(--red); }
+.term-bar b.warn { color: var(--orange); }
+.term-bar b.info { color: var(--blue); }
+.term-bar b.muted { color: var(--text-3); }
 .tb-name { color: var(--text-2); text-transform: none; letter-spacing: 0; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-right { margin-left: auto; border-right: 0 !important; border-left: 1px solid var(--border); }
 .tb-btn {

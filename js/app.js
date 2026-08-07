@@ -1012,6 +1012,23 @@
       <span class="tb-item">Last run <b>${last ? last.d : "—"}</b></span>
       <span class="tb-item">Universe <b>${plans.length}</b></span>
       <span class="tb-item">Macro <b class="${TONE[stanceNow.stance.color]}">${L(stanceNow.stance).toUpperCase()}</b></span>
+      ${(() => {
+        // Freschezza dei BILANCI. Yahoo li rifiuta a ondate e build.py, quando
+        // fallisce, tiene il dato vecchio: senza questo contatore una società
+        // ferma da settimane è indistinguibile da una scaricata stamattina, e
+        // il modello valuta su numeri scaduti senza dirlo a nessuno.
+        const oggi = Date.now(), tk = getTickers();
+        let vecchie = 0, maxAge = 0;
+        for (const t of tk) {
+          const d = (COMPANIES[t] || {}).dataAt;
+          if (!d) { vecchie++; continue; }
+          const age = Math.round((oggi - Date.parse(d)) / 86400000);
+          if (age > 3) { vecchie++; maxAge = Math.max(maxAge, age); }
+        }
+        return vecchie
+          ? `<span class="tb-item">Financials <b class="warn" title="Yahoo refused these on the last runs; build.py keeps the previous filings rather than deleting them">${vecchie} stale${maxAge ? ` · up to ${maxAge}d` : ""}</b></span>`
+          : `<span class="tb-item">Financials <b class="pos">all current</b></span>`;
+      })()}
       <span class="tb-item tb-right">Close <b>${(COMPANIES[getTickers()[0]] || {}).priceAt || (window.TQ_PRICES.generatedAt || "").slice(0, 10) || "—"}</b></span>
     </div>`;
 

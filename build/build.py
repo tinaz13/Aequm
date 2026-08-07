@@ -408,6 +408,11 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="numero massimo di titoli")
     ap.add_argument("--tickers", type=str, default="", help="lista ticker separati da virgola")
     ap.add_argument("--sleep", type=float, default=0.25, help="pausa tra le richieste (s)")
+    # Recupero: Yahoo rifiuta a ondate, non per titolo. Ritentare la stessa
+    # lista più lentamente recupera quasi tutto; chi fallisce anche qui ha un
+    # problema suo (delisting, bilanci mancanti) e tiene il dato precedente.
+    ap.add_argument("--retries", type=int, default=2, help="passate di recupero sulle società fallite")
+    ap.add_argument("--retry-sleep", type=float, default=3.0, help="pausa fra i titoli nelle passate di recupero (s)")
     ap.add_argument("--europe-only", action="store_true")
     ap.add_argument("--us-only", action="store_true")
     ap.add_argument("--fresh", action="store_true",
@@ -479,10 +484,16 @@ def main():
     if args.limit:
         tickers = tickers[:args.limit]
 
-    print(f"Elaboro {len(tickers)} titoli…\n")
-    ok, prem, ko = 0, 0, 0
-    for i, t in enumerate(tickers, 1):
-        print(f"[{i}/{len(tickers)}] {t}", end=" ")
+    today_iso = datetime.date.today().isoformat()
+
+    # ------------------------------------------------------------
+    # Un titolo per volta. Ritorna "ok" | "premium" | "fail".
+    # Il fallimento NON cancella il dato vecchio (scelta storica: meglio un
+    # bilancio di tre mesi fa che nessun bilancio) — ma lascia la società
+    # ferma, quindi va contato e ritentato, non ignorato.
+    # ------------------------------------------------------------
+    def process(t, label):
+        print(label, end=" ")
         try:
             disp = t.split(".")[0]                 # simbolo mostrato (es. RACE)
             if args.source == "yahoo":
@@ -490,25 +501,74 @@ def main():
             else:
                 data = fetch_company(t)
                 if isinstance(data, dict) and data.get("_premium"):
-                    locked[t] = datetime.date.today().isoformat()   # bloccato: ricorda la data
-                    prem += 1
+                    locked[t] = today_iso          # bloccato: ricorda la data
                     print("🔒 premium (piano free)")
-                    continue                       # 1 sola chiamata spesa, salta il resto
+                    return "premium"               # 1 sola chiamata spesa, salta il resto
             company = transform(disp, data) if data else None
             if company and company["fin"]["revenues"][2]:
+                # data dello scarico: senza, una società ferma da settimane è
+                # indistinguibile da una aggiornata stamattina
+                company["dataAt"] = today_iso
                 companies[t] = company             # chiave = ticker completo (univoco)
                 locked.pop(t, None)                # caricato: se era bloccato, sbloccalo
-                ok += 1
                 print("✓  rating input pronto")
-            else:
-                # NB: se era già stato scaricato in passato, il dato vecchio resta
-                ko += 1
-                print("—  dati insufficienti")
+                return "ok"
+            print("—  dati insufficienti")
+            return "fail"
         except Exception as e:
-            ko += 1
             print(f"✗  {e}")
+            return "fail"
+
+    print(f"Elaboro {len(tickers)} titoli…\n")
+    ok, prem = 0, 0
+    failed = []
+    streak = 0
+    for i, t in enumerate(tickers, 1):
+        r = process(t, f"[{i}/{len(tickers)}] {t}")
+        if r == "ok":
+            ok += 1
+            streak = 0
+        elif r == "premium":
+            prem += 1
+            streak = 0
+        else:
+            failed.append(t)
+            streak += 1
+            # Yahoo non è un'API ufficiale e quando decide di rifiutare lo fa a
+            # ondate: il 7/8/2026 sono fallite le prime 148 società di fila e
+            # poi hanno funzionato tutte. Continuare a martellare alla stessa
+            # cadenza spreca l'intera run — meglio fermarsi e lasciar passare
+            # l'ondata. Le pause sono lunghe di proposito: il job gira di notte
+            # e nessuno lo sta aspettando.
+            if streak and streak % 5 == 0:
+                pausa = 30 if streak < 15 else 90
+                print(f"   ⏸  {streak} fallimenti di fila: pausa di {pausa}s (Yahoo sta rifiutando)")
+                time.sleep(pausa)
         time.sleep(args.sleep)
 
+    # ---- passate di recupero ----
+    # Stessa lista, più lenta. Se il rifiuto era temporaneo qui rientra;
+    # se è un problema del titolo (delisting, dati mancanti) fallisce di nuovo
+    # e resta con l'ultimo dato buono, che è esattamente ciò che si vuole.
+    for attempt in range(1, args.retries + 1):
+        if not failed:
+            break
+        pausa = 60 * attempt
+        print(f"\n↻ Recupero {attempt}/{args.retries}: {len(failed)} società da ritentare "
+              f"(pausa di {pausa}s, poi {args.retry_sleep}s fra un titolo e l'altro)")
+        time.sleep(pausa)
+        again, failed = failed, []
+        for i, t in enumerate(again, 1):
+            r = process(t, f"[{attempt}·{i}/{len(again)}] {t}")
+            if r == "ok":
+                ok += 1
+            elif r == "premium":
+                prem += 1
+            else:
+                failed.append(t)
+            time.sleep(args.retry_sleep)
+
+    ko = len(failed)
     save_locked(locked)
 
     print(f"\nAssocio i peer di settore e calcolo i driver settoriali…")
@@ -533,6 +593,38 @@ def main():
     print(f"\n✅ Scritto {os.path.abspath(OUT)}")
     print(f"   e {os.path.abspath(OUT_JS)}")
     print(f"   {ok} società OK · {prem} premium (piano free) · {ko} scartate")
+    if failed:
+        print(f"   non aggiornate: {', '.join(failed[:20])}{'…' if len(failed) > 20 else ''}")
+
+    # ---- quanto è vecchio ciò che il sito sta mostrando ----
+    # Senza questa riga una società ferma da tre settimane è indistinguibile da
+    # una scaricata stamattina, e il modello lavora su bilanci vecchi in
+    # silenzio. (I PREZZI invece li rinfresca build/prices.py a ogni run.)
+    oggi = datetime.date.today()
+    eta, senza_data = [], 0
+    for c in companies.values():
+        d = c.get("dataAt")
+        if d:
+            eta.append((oggi - datetime.date.fromisoformat(d)).days)
+        else:
+            senza_data += 1
+    fresche = sum(1 for e in eta if e == 0)
+    parti = [f"{fresche}/{len(companies)} aggiornati oggi"]
+    vecchi = [e for e in eta if e > 0]
+    if vecchi:
+        parti.append(f"il più vecchio risale a {max(vecchi)} giorni fa")
+    if senza_data:
+        parti.append(f"{senza_data} senza data (scaricati prima che venisse registrata)")
+    print("   bilanci: " + " · ".join(parti))
+
+    # Orfani: società rimaste in companies.json ma non più (o non ancora) negli
+    # elenchi di config.py. build.py itera SOLO sugli elenchi, quindi i loro
+    # bilanci non li aggiorna nessuno e restano fermi per sempre in silenzio.
+    universo = set(US_TICKERS) | set(EUROPE_TICKERS) | set(EUROPE_BLUE_CHIPS)
+    orfani = [t for t in companies if t not in universo]
+    if orfani:
+        print(f"   ⚠  {len(orfani)} società nei dati ma fuori da config.py "
+              f"(i bilanci non verranno più aggiornati): {', '.join(sorted(orfani))}")
 
 
 if __name__ == "__main__":
