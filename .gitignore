@@ -9,3 +9,7 @@ wikilogos_cache.json
 # 2,8 MB di strumenti, non fanno parte del sito. La configurazione
 # condivisa del detector sta invece in .impeccable/, che è tracciata.
 .claude/
+
+# stati del portafoglio archiviati da `node build/portfolio.js --reset`
+data/portfolio.*.json
+!data/portfolio.json

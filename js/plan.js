@@ -648,7 +648,93 @@
   }
 
   // ============================================================
-  // 5. VINCOLO DI PORTAFOGLIO
+  // 5. COSA FARE DI UNA POSIZIONE APERTA
+  // Una sola definizione, usata da DUE chiamanti: build/portfolio.js
+  // (che esegue davvero, di notte) e la vista Piano (che mostra ciò
+  // che accadrà). Se vivessero separate, il sito racconterebbe una
+  // cosa e il job ne farebbe un'altra — e nessuno se ne accorgerebbe
+  // finché non è troppo tardi.
+  //
+  // Due insiemi di livelli, di proposito:
+  //   · CONGELATI (pos.plan): stop, target e tranche decisi all'apertura.
+  //     Il fair value oscilla ogni giorno: uno stop che lo insegue non è
+  //     uno stop.
+  //   · VIVI (live): rating, liquidità e target price di oggi. Quelli
+  //     dicono se la TESI è ancora in piedi, ed è l'unica cosa che
+  //     giustifica la chiusura di una posizione in guadagno.
+  //
+  // L'ordine delle regole è l'ordine delle priorità: prima si protegge
+  // il capitale, poi si incassa, poi si accumula.
+  // ============================================================
+  const ACT = (act, tag, it, en, extra) => Object.assign({ act, tag, it, en }, extra || {});
+
+  function positionAction(input) {
+    const { pos, live, price, prefs, horizon, today, costPerShare } = input;
+    const p = Object.assign({}, DEFAULTS, prefs || {});
+    const fp = pos.plan || {};
+    const f = v => fmt(v, live && live.currency);
+
+    if (!live) return ACT("exit", "uscita",
+      "la società è uscita dall'universo coperto: senza analisi non c'è tesi da tenere in piedi",
+      "the company left the covered universe: with no analysis there is no thesis to hold");
+
+    // ---- invalidazioni fondamentali (dati di oggi) ----
+    if (live.blocks && live.blocks.some(b => b.key === "avoid")) return ACT("exit", "liquidità",
+      "l'analisi di liquidità è passata a «evitare l'investimento»",
+      "the liquidity analysis flipped to «avoid»");
+    if (isNum(live.rating) && live.rating < p.exitRating) return ACT("exit", "rating",
+      `il rating è sceso a ${live.rating.toFixed(1)}, sotto la soglia di uscita ${p.exitRating}`,
+      `the rating fell to ${live.rating.toFixed(1)}, below the ${p.exitRating} exit threshold`);
+    if (isNum(live.fair) && isNum(costPerShare) && live.fair < costPerShare) return ACT("exit", "target",
+      `il target price medio (${f(live.fair)}) è sceso sotto il prezzo di carico (${f(costPerShare)})`,
+      `the average target price (${f(live.fair)}) fell below the average cost (${f(costPerShare)})`);
+
+    // ---- livelli congelati all'ingresso ----
+    if (isNum(fp.stop) && price <= fp.stop) return ACT("exit", "stop",
+      `il prezzo ha rotto lo stop di ${f(fp.stop)}`,
+      `price broke the ${f(fp.stop)} stop`);
+    if (isNum(fp.t2) && price >= fp.t2) return ACT("exit", "target 2",
+      `raggiunto il secondo target di ${f(fp.t2)}: oltre si terrebbe solo un titolo caro`,
+      `second target of ${f(fp.t2)} reached: beyond it you would just hold an expensive stock`);
+    if (isNum(fp.t1) && price >= fp.t1 && !pos.trimmed) return ACT("trim", "target 1",
+      `raggiunto il fair value di ${f(fp.t1)}: il motivo per cui era stato comprato è esaurito`,
+      `fair value of ${f(fp.t1)} reached: the reason it was bought is used up`,
+      { frac: p.trim1 });
+
+    // ---- aggiunte: solo se non si è già alleggerito ----
+    const done = (pos.tranches || []).length;
+    const next = (fp.tranches || [])[done];
+    if (!pos.trimmed && next && price <= next.price) {
+      // la conferma di trend vale anche in aggiunta: non si media al ribasso
+      // dentro una discesa ancora in corso
+      if (live.tech && live.tech.trend === "down") return ACT("hold", "attesa",
+        `il prezzo è sotto ${f(next.price)}, il livello della tranche ${next.n}, ma sta ancora scendendo: si aspetta`,
+        `price is below ${f(next.price)}, the tranche ${next.n} level, but is still falling: waiting`);
+      return ACT("add", `tranche ${next.n}`,
+        `il prezzo è sceso sotto ${f(next.price)}, livello previsto all'ingresso per la tranche ${next.n}`,
+        `price dropped below ${f(next.price)}, the level planned at entry for tranche ${next.n}`,
+        { tranche: next });
+    }
+
+    // ---- scadenza dell'orizzonte ----
+    if (pos.opened && horizon && today) {
+      const age = Math.round((Date.parse(today) - Date.parse(pos.opened)) / 86400000);
+      if (age > horizon.days && isNum(live.upside) && live.upside < 0.05) return ACT("exit", "scadenza",
+        `${Math.round(age / 30.4)} mesi senza che la tesi si realizzasse, upside residuo ${(live.upside * 100).toFixed(0)}%`,
+        `${Math.round(age / 30.4)} months without the thesis playing out, residual upside ${(live.upside * 100).toFixed(0)}%`);
+    }
+
+    const nextTxt = next
+      ? { it: `tranche ${next.n} a ${f(next.price)}`, en: `tranche ${next.n} at ${f(next.price)}` }
+      : { it: `${pos.trimmed ? "secondo target" : "primo target"} a ${f(pos.trimmed ? fp.t2 : fp.t1)}`,
+          en: `${pos.trimmed ? "second target" : "first target"} at ${f(pos.trimmed ? fp.t2 : fp.t1)}` };
+    return ACT("hold", "tieni",
+      `prossimo passo: ${nextTxt.it}. Stop a ${f(fp.stop)}.`,
+      `next step: ${nextTxt.en}. Stop at ${f(fp.stop)}.`);
+  }
+
+  // ============================================================
+  // 6. VINCOLO DI PORTAFOGLIO
   // Il piano di ogni titolo è calcolato per conto suo, e su un
   // universo di 193 società i candidati "da comprare" possono
   // essere trenta insieme: sommati, chiedono tre volte il
@@ -678,7 +764,8 @@
     return { budget, expo, held, used: budget - held - left, left, rows, level };
   }
 
-  const API = { DEFAULTS, STANCES, stance, series, benchSeries, tech, atr, horizon, build, sortPlans, allocate, marginOfSafety, fmt };
+  const API = { DEFAULTS, STANCES, stance, series, benchSeries, tech, atr, horizon, build,
+                sortPlans, allocate, positionAction, marginOfSafety, fmt };
   root.Plan = API;
   if (typeof module === "object" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);

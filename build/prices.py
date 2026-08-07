@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """
-Aequm — Storico dei prezzi (barre settimanali)
-==============================================
-Scarica da Yahoo tre anni di barre SETTIMANALI (chiusura, massimo, minimo)
-per tutte le società già presenti in data/companies.json, più due indici di
-riferimento. È la base della vista "Piano operativo": senza uno storico non
-esistono supporti, medie mobili, volatilità né massimo a 52 settimane, cioè
-non esiste alcun livello di ingresso o di uscita da calcolare.
+Aequm — Storico dei prezzi
+==========================
+Scarica da Yahoo, per tutte le società già presenti in data/companies.json,
+DUE serie con due mestieri diversi, più due indici di riferimento:
 
-PERCHÉ SETTIMANALI E NON GIORNALIERE
-    L'orizzonte del piano è 6-18 mesi. Su quella scala la barra giornaliera è
-    rumore: non cambia un supporto né una media a 40 settimane, ma moltiplica
-    per cinque il peso del file che il browser deve caricare. Tre anni di
-    settimane sono 157 barre, abbastanza per un massimo a 52 settimane, una
-    media a 40 e una stima di volatilità stabile.
+  · SETTIMANALE, tre anni (chiusura/massimo/minimo) → la usa il MOTORE del
+    piano. Su un orizzonte di 6-18 mesi la barra giornaliera è rumore: non
+    sposta un supporto né una media a 40 settimane, ma moltiplicherebbe per
+    cinque il peso del file. 157 barre bastano per il massimo a 52 settimane,
+    la media a 40 e una stima stabile della volatilità.
+
+  · GIORNALIERA, un anno (apertura/massimo/minimo/chiusura/volume) → la usa il
+    GRAFICO a candele. Qui invece la barra settimanale non basta: una candela
+    a settimana non è un grafico di prezzo leggibile.
+
+Senza storico non esistono supporti, medie, volatilità né massimo a 52
+settimane: cioè non esiste alcun livello di ingresso o di uscita da calcolare.
 
 PERCHÉ SI RISCALA IL PREZZO
     Yahoo quota nella valuta di BORSA (Londra in penny), mentre companies.json
@@ -80,37 +83,57 @@ def _round(v):
     return round(v, d)
 
 
-def fetch_weekly(symbol, years):
-    """Barre settimanali: (date ISO, chiusure, massimi, minimi). None se vuoto."""
-    t = yf.Ticker(symbol)
-    h = t.history(period=f"{years}y", interval="1wk", auto_adjust=False)
+def fetch_bars(ticker_obj, period, interval, min_bars, with_open=False):
+    """Barre OHLC(V) da Yahoo -> dict di liste parallele, o None.
+
+    `with_open` serve solo alle giornaliere: le candele del grafico hanno
+    bisogno dell'apertura e del volume, le settimanali (usate dal motore per
+    medie, ATR e supporti) no — e ometterli dimezza il peso del file.
+    """
+    h = ticker_obj.history(period=period, interval=interval, auto_adjust=False)
     if h is None or h.empty:
         return None
     h = h.dropna(subset=["Close"])
-    if len(h) < MIN_BARS:
+    if len(h) < min_bars:
         return None
     try:
         h.index = h.index.tz_localize(None)
     except (TypeError, AttributeError):
         pass
-    dates, close, high, low = [], [], [], []
+    out = {"d": [], "c": [], "h": [], "l": []}
+    if with_open:
+        out["o"] = []
+        out["v"] = []
     for ts, row in h.iterrows():
         c = _f(row.get("Close"))
         if c is None or c <= 0:
             continue
         hi = _f(row.get("High")) or c
         lo = _f(row.get("Low")) or c
-        dates.append(ts.date().isoformat())
-        close.append(c)
-        high.append(max(hi, c))
-        low.append(min(lo, c))
-    return (dates, close, high, low) if len(close) >= MIN_BARS else None
+        out["d"].append(ts.date().isoformat())
+        out["c"].append(c)
+        out["h"].append(max(hi, c))
+        out["l"].append(min(lo, c))
+        if with_open:
+            o = _f(row.get("Open")) or c
+            out["o"].append(min(max(o, min(lo, c)), max(hi, c)))
+            v = _f(row.get("Volume")) or 0
+            out["v"].append(v)
+    return out if len(out["c"]) >= min_bars else None
+
+
+def fetch_weekly(symbol, years):
+    """Compatibilità: barre settimanali di un simbolo (usata per gli indici)."""
+    return fetch_bars(yf.Ticker(symbol), f"{years}y", "1wk", MIN_BARS)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tickers", help="elenco separato da virgole (default: companies.json)")
     ap.add_argument("--years", type=int, default=3)
+    # 252 sedute = un anno di borsa: il grafico del piano non guarda più
+    # indietro di così, e ogni seduta in più pesa ~10 KB sul file finale
+    ap.add_argument("--daily-days", type=int, default=252, help="sedute di storico giornaliero per il grafico")
     ap.add_argument("--sleep", type=float, default=0.15)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
@@ -137,39 +160,60 @@ def main():
             cals.append(dates)
         return cal_index[key]
 
-    prices, ok, ko = {}, 0, 0
+    prices, daily, ok, ko = {}, {}, 0, 0
     for i, tk in enumerate(tickers, 1):
+        t = None
+        wk = dl = None
         try:
-            res = fetch_weekly(tk, args.years)
+            t = yf.Ticker(tk)
+            wk = fetch_bars(t, f"{args.years}y", "1wk", MIN_BARS)
+            # Le giornaliere coprono un anno: bastano al grafico a candele
+            # sull'orizzonte del piano, e tre anni di giornaliere peserebbero
+            # quanto tutto il resto del sito messo insieme.
+            dl = fetch_bars(t, f"{args.daily_days}d", "1d", 60, with_open=True)
         except Exception as e:                            # yfinance non è un'API ufficiale
             print(f"   {tk}: errore {e}", file=sys.stderr)
-            res = None
-        if not res:
+        if not wk:
             ko += 1
             print(f"[{i}/{len(tickers)}] {tk}: nessuno storico utile")
             time.sleep(args.sleep)
             continue
 
-        dates, close, high, low = res
         # Riscalatura nella valuta di bilancio (vedi nota in testa al file).
+        # Il fattore si calcola sulla barra più recente disponibile — la
+        # giornaliera quando c'è — e si applica a ENTRAMBE le serie, altrimenti
+        # candele e medie racconterebbero due prezzi diversi.
         c = companies.get(tk) or {}
         price = _f(c.get("price"))
+        ref = (dl or wk)["c"][-1]
         k = 1.0
-        if price and close[-1] > 0:
-            k = price / close[-1]
+        if price and ref > 0:
+            k = price / ref
         if k <= 0 or not math.isfinite(k):
             k = 1.0
 
         prices[tk] = {
-            "ci": calendar_id(dates),
-            "c": [_round(v * k) for v in close],
-            "h": [_round(v * k) for v in high],
-            "l": [_round(v * k) for v in low],
+            "ci": calendar_id(wk["d"]),
+            "c": [_round(v * k) for v in wk["c"]],
+            "h": [_round(v * k) for v in wk["h"]],
+            "l": [_round(v * k) for v in wk["l"]],
             "k": round(k, 8),
             "ccy": c.get("currency") or "",
         }
+        if dl:
+            daily[tk] = {
+                "ci": calendar_id(dl["d"]),
+                "o": [_round(v * k) for v in dl["o"]],
+                "h": [_round(v * k) for v in dl["h"]],
+                "l": [_round(v * k) for v in dl["l"]],
+                "c": [_round(v * k) for v in dl["c"]],
+                # volumi in migliaia di azioni: la precisione al singolo pezzo
+                # non serve a nulla e triplicherebbe le cifre da scrivere
+                "v": [int(round(v / 1000.0)) for v in dl["v"]],
+            }
         ok += 1
-        print(f"[{i}/{len(tickers)}] {tk}: {len(close)} settimane"
+        print(f"[{i}/{len(tickers)}] {tk}: {len(wk['c'])} settimane"
+              f"{f' · {len(dl['c'])} giorni' if dl else ' · nessuna giornaliera'}"
               f"{'' if abs(k - 1) < 1e-9 else f' · riscalato ×{k:.6g}'}")
         time.sleep(args.sleep)
 
@@ -181,9 +225,9 @@ def main():
         except Exception:
             res = None
         if res:
-            dates, close, _h, _l = res
-            bench[area] = {"symbol": sym, "ci": calendar_id(dates), "c": [_round(v) for v in close]}
-            print(f"benchmark {area} ({sym}): {len(close)} settimane")
+            bench[area] = {"symbol": sym, "ci": calendar_id(res["d"]),
+                           "c": [_round(v) for v in res["c"]]}
+            print(f"benchmark {area} ({sym}): {len(res['c'])} settimane")
         else:
             print(f"benchmark {area} ({sym}): non disponibile", file=sys.stderr)
 
@@ -198,10 +242,11 @@ def main():
         "count": ok,
         "cals": cals,
         "bench": bench,
-        "prices": prices,
+        "prices": prices,      # settimanali: le usa il motore del piano
+        "daily": daily,        # giornaliere OHLC+volumi: le usa il grafico a candele
     }
 
-    print(f"\n{ok} società con storico · {ko} senza · {len(cals)} calendari distinti")
+    print(f"\n{ok} società con storico · {ko} senza · {len(daily)} con giornaliere · {len(cals)} calendari distinti")
     if args.dry_run:
         print("(--dry-run: nessun file scritto)")
         return

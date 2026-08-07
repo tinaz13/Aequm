@@ -48,6 +48,13 @@ python3 prices.py || true
 # Indicatori macro e fase del ciclo (FRED, nessuna chiave) → vista Macro.
 python3 macro.py || true
 
+# Portafoglio automatico: applica da solo le regole del Piano operativo
+# (apre tranche, alleggerisce ai target, chiude su stop e invalidazioni) su un
+# portafoglio simulato. Va DOPO prices.py e macro.py perché legge prezzi,
+# storico e regime del giorno appena aggiornati. Rilanciarlo nello stesso
+# giorno non fa nulla: le operazioni non si ripetono.
+node portfolio.js || true
+
 # Loghi societari (CDN pubblico, nessuna chiave): scarica solo quelli mancanti,
 # quindi a regime non fa nulla. Serve quando entrano società nuove.
 python3 logos.py || true

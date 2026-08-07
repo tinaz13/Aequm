@@ -47,6 +47,11 @@ js/prices-data.js          storico settimanale incorporato (window.TQ_PRICES) �
 data/prices.json           storico settimanale per hosting http
 build/prices.py            scarica 3 anni di barre settimanali da Yahoo (+ indici) e riscala in valuta di bilancio
 build/test_plan.js         invarianti del piano su tutte le società (node build/test_plan.js) — deve PASSARE
+build/portfolio.js         PORTAFOGLIO AUTOMATICO: applica le regole da solo, ogni giorno (nessun bottone)
+build/test_portfolio.js    test end-to-end del portafoglio su dati reali con prezzi mossi a mano — deve PASSARE
+build/portfolio.config.json  (facoltativo) parametri del portafoglio automatico: l'UNICO posto da cui si cambiano
+js/portfolio-data.js       stato del portafoglio incorporato (window.TQ_PORTFOLIO)
+data/portfolio.json        stato del portafoglio: posizioni, operazioni, curva di equity
 js/i18n.js                 SELETTORE LINGUA IT/EN: traduce a runtime tutto il DOM (dizionario IT→EN +
                            regole per le frasi interpolate) + formattatori numerici per-locale. Caricato
                            PRIMA di app.js. Stringa non nel dizionario → resta in IT (fallback). tq_lang in
@@ -117,6 +122,43 @@ motivazione, es. multipli su growth stock).
   `Plan.DEFAULTS`; "Back to defaults" li azzera.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0s. **(7/8/2026) Il Piano diventa AUTOMATICO e autonomo, con grafico a candele.**
+   Tre richieste dell'utente, tutte fatte: (1) non deve premere niente lui,
+   (2) grafico di prezzo vero, (3) il Piano fuori dall'analisi fondamentale.
+   · **`build/portfolio.js`** — portafoglio SIMULATO che opera da solo una volta
+     al giorno (lanciato da refresh_daily.sh dopo prices.py e macro.py): apre le
+     tranche quando il prezzo entra in zona, alleggerisce al fair value, chiude
+     su stop e invalidazioni. Capitale 50.000 €, commissioni 0,1% (min 2 €),
+     max 15 posizioni, benchmark = equipesato dello stesso universo. **Nessun
+     backfill** (parte vuoto il primo giorno), **livelli congelati all'ingresso**
+     (stop e target non inseguono il fair value; restano vive solo le
+     invalidazioni fondamentali), **idempotente** (rilanciarlo nello stesso
+     giorno non fa nulla), impronta delle regole registrata. NON manda ordini a
+     nessun broker e non muove denaro: è carta.
+   · **`Plan.positionAction()`** in js/plan.js decide cosa fare di una posizione
+     aperta; la chiamano SIA il job SIA la vista, così il sito non può mostrare
+     una cosa diversa da quella che il job eseguirà.
+   · **Grafico a candele** (`candleChart` in app.js): candele giornaliere +
+     volumi + assi con mesi e prezzi + crosshair con OHLC al passaggio del
+     mouse + selettore 6M/1A/3A (sopra l'anno passa alle settimanali, che non
+     hanno apertura né volume → diventa una linea, ed è dichiarato). Sopra sono
+     disegnati zona, stop, target e le operazioni eseguite dal portafoglio.
+     `build/prices.py` ora scarica ANCHE 252 sedute giornaliere OHLCV
+     (data/prices.json 2,5 MB; a 370 sedute erano 3,4 MB — troppo).
+   · **Sezione separata**: tolto il tab "Plan" dalla scheda società; il
+     dettaglio per titolo è ora una schermata interna alla vista Plan
+     (drill-down con "← All the plan"). Rimosso il registro manuale delle
+     posizioni in localStorage: le posizioni le tiene il portafoglio automatico.
+     I parametri nel sito valgono solo per la lista dei candidati che guardi tu;
+     quelli del job stanno in `build/portfolio.config.json`.
+   ⚠️ **Trappola trovata**: la classe CSS `info` esiste già (è il badge tondo
+   "?" della Macro, `width:16px`) e schiacciava le pillole di stato. I toni del
+   Piano sono ora prefissati `ps-`. Prima di aggiungere una classe generica,
+   `grep` in styles.css.
+   **Test**: `node build/test_portfolio.js` (30 verifiche: stop, alleggerimento,
+   chiusura, aggiunta, invalidazione fondamentale, quadratura contabile,
+   idempotenza, reset) gira su una COPIA dei dati reali in cartella temporanea
+   (`AEQ_DATA_DIR`) con i prezzi mossi a mano.
 0r. **(7/8/2026) PIANO OPERATIVO: da "è caro o a sconto?" a "cosa faccio".**
    Nuova sezione per lo swing lungo / quasi investimento (orizzonte 6-18 mesi)
    basata su fondamentali + macro, con punti di ingresso e uscita. Quattro pezzi:
@@ -407,10 +449,16 @@ python3 build.py --us-only --tickers AVGO,ORCL,CRM   # --tickers ignora premium_
 python3 build/test_transform.py
 node build/test_track.js
 node build/test_plan.js            # invarianti del piano operativo su tutte le società
+node build/test_portfolio.js       # regole del portafoglio automatico (stop, target, aggiunte, contabilità)
 node build/validate.js             # invarianti strutturali dei dati
 
 # aggiornare lo storico prezzi del Piano operativo (Yahoo, nessuna chiave)
-python3 build/prices.py            # ~4 minuti per 193 società, scrive data/prices.json + js/prices-data.js
+python3 build/prices.py            # ~5 minuti per 193 società, scrive data/prices.json + js/prices-data.js
+
+# far girare a mano il portafoglio automatico (di norma lo fa il job alle 08:30)
+node build/portfolio.js            # esegue la giornata di oggi (rilanciarlo non la ripete)
+node build/portfolio.js --dry-run  # mostra cosa farebbe senza scrivere
+node build/portfolio.js --reset    # riparte da zero archiviando il vecchio stato
 
 # stato git / commit
 cd "/Users/tommasotinazzi/TINAZ QUANT"; git status; git log --oneline
