@@ -15,7 +15,9 @@
   const fmtX = (v, dec = 1) => !isFinite(v) ? NA() : fmtN(v, dec) + "x";
   // le società europee pubblicano i bilanci anche in sterline, franchi e corone
   const CUR_SYM = { USD: "$", EUR: "€", GBP: "£", CHF: "CHF", SEK: "kr", NOK: "kr", DKK: "kr", JPY: "¥" };
-  const fmtPrice = (v, cur) => !isFinite(v) ? NA() : (CUR_SYM[cur] || cur || "$") + " " + fmtN(v, 2);
+  // dec: gli importi in euro di una posizione non hanno bisogno dei centesimi,
+  // il prezzo di un titolo sì
+  const fmtPrice = (v, cur, dec = 2) => !isFinite(v) ? NA() : (CUR_SYM[cur] || cur || "$") + " " + fmtN(v, dec);
   const cls = v => !isFinite(v) ? "muted" : v >= 0 ? "pos" : "neg";
   const signP = v => !isFinite(v) ? NA() : (v >= 0 ? "+" : "") + fmtP(v);
 
@@ -236,70 +238,16 @@
     const IT = (window.TQ_LANG || "it") === "it";
     const T = (it, en) => IT ? it : en;
     const sig = k => (M.signals || []).find(s => s.key === k);
-    const state = k => { const s = sig(k); return s ? s.state : null; };
     const sigVal = k => { const s = sig(k); return s ? parseFloat(String(s.value).replace(",", ".").replace(/[^0-9.\-]/g, "")) : null; };
     const indVal = lab => { const i = (M.indicators || []).find(x => x.label === lab); return i ? parseFloat(String(i.value).replace(",", ".").replace(/[^0-9.\-]/g, "")) : null; };
-    const assetChg = lab => { const a = (M.assets || []).find(x => x.label === lab); return a ? a.chg : null; };
 
-    let score = 0;
-    const drivers = [];
-    const add = (pts, it, en) => { score += pts; if (pts !== 0) drivers.push({ pts, txt: T(it, en) }); };
-
-    const pf = [2, -1, -3, 2][M.phaseIdx] || 0;
-    add(pf,
-      ["siamo in espansione: il ciclo sostiene gli utili", "il ciclo è al picco: la parte facile della corsa è alle spalle", "siamo in contrazione: utili e stime sono sotto pressione", "siamo in ripresa: storicamente la fase con i rendimenti migliori"][M.phaseIdx] || "",
-      ["we're in expansion: the cycle supports earnings", "the cycle is at its peak: the easy part is behind us", "we're in contraction: earnings and estimates are under pressure", "we're in recovery: historically the best-returning phase"][M.phaseIdx] || "");
-
-    if (M.regime) {
-      const rg = [2, 0, -2, 1][M.regime.quad];
-      add(rg,
-        ["regime Goldilocks: crescita senza pressioni sui prezzi, l'ideale per le azioni", "regime di surriscaldamento: c'è crescita, ma l'inflazione costringe la Fed alla stretta", "regime di stagflazione: crescita debole e inflazione alta, il contesto più ostile", "regime di raffreddamento: crescita e inflazione scendono, si apre spazio ai tagli"][M.regime.quad],
-        ["Goldilocks regime: growth without price pressure, ideal for equities", "overheating regime: there is growth, but inflation forces the Fed to tighten", "stagflation regime: weak growth and high inflation, the most hostile backdrop", "cooling regime: growth and inflation falling, room for rate cuts opens up"][M.regime.quad]);
-    }
-    const hy = state("hy");
-    if (hy) add(hy === "ok" ? 1 : hy === "warn" ? 0 : -2,
-      hy === "ok" ? "il credito è tranquillo: nessuno stress nel mercato obbligazionario" : hy === "warn" ? "gli spread di credito si allargano: da tenere d'occhio" : "gli spread di credito segnalano stress",
-      hy === "ok" ? "credit is calm: no stress in the bond market" : hy === "warn" ? "credit spreads are widening: worth watching" : "credit spreads signal stress");
-    const rec = state("recession");
-    if (rec) add(rec === "ok" ? 1 : rec === "warn" ? -1 : -2,
-      rec === "ok" ? "la probabilità di recessione è bassa" : "la probabilità di recessione sta salendo",
-      rec === "ok" ? "recession probability is low" : "recession probability is rising");
-    const cv = state("curve");
-    if (cv) add(cv === "ok" ? 1 : -2,
-      cv === "ok" ? "la curva dei tassi è positiva" : "la curva è invertita, campanello classico di rallentamento",
-      cv === "ok" ? "the yield curve is positive" : "the curve is inverted, a classic slowdown warning");
-    if (M.curve && M.curve.verdict === "in appiattimento") add(-1,
-      "la curva si sta appiattendo: il mercato inizia a prezzare un rallentamento",
-      "the curve is flattening: the market is starting to price a slowdown");
-    const cpiSt = state("cpi");
-    if (cpiSt === "bad") add(-1, "l'inflazione è alta e tiene la Fed sotto pressione", "inflation is high and keeps the Fed under pressure");
-    const sh = state("sahm");
-    if (sh === "bad") add(-3, "la regola di Sahm è scattata: recessione probabilmente già in corso", "the Sahm rule has triggered: a recession is likely already underway");
-    else if (sh === "warn") add(-1, "la disoccupazione ha iniziato a salire", "unemployment has started to rise");
-    const vix = indVal("VIX");
-    if (vix != null) { if (vix < 15) add(1, "volatilità bassa: mercato calmo", "low volatility: calm market"); else if (vix > 22) add(-1, "volatilità elevata: mercato nervoso", "elevated volatility: nervous market"); }
-    const sp = assetChg("Azioni · S&P 500");
-    if (sp != null) { if (sp > 3) add(1, "le azioni sono in trend positivo negli ultimi 6 mesi", "equities are in a positive trend over the last 6 months"); else if (sp < -5) add(-1, "le azioni sono in calo negli ultimi 6 mesi", "equities have fallen over the last 6 months"); }
-
-    const level = score >= 4 ? 0 : score >= 1 ? 1 : score >= -3 ? 2 : 3;
-    const STANCE = [
-      { it: "Favorevole alle azioni", en: "Favorable for equities", color: "green",
-        buyIt: "Sì, il contesto macro è di supporto.", buyEn: "Yes, the macro backdrop is supportive.",
-        mIt: "Puoi fidarti dei multipli storici e delle stime degli analisti nel modello. Concentrati sull'upside e sui rating alti: è la fase in cui conviene essere esposti.",
-        mEn: "You can trust historical multiples and analyst estimates in the model. Focus on upside and high ratings: this is the phase to be exposed." },
-      { it: "Costruttivo ma selettivo", en: "Constructive but selective", color: "blue",
-        buyIt: "Sì, ma con selettività.", buyEn: "Yes, but be selective.",
-        mIt: "Il contesto regge, non è generoso. Preferisci rating alti con upside solido e bada alla qualità (profilo finanziario e liquidità); evita le storie tirate solo dai multipli.",
-        mEn: "The backdrop holds but isn't generous. Prefer high ratings with solid upside and mind quality (financial profile and liquidity); avoid stories driven only by multiples." },
-      { it: "Cauto", en: "Cautious", color: "orange",
-        buyIt: "Con prudenza, meglio alzare l'asticella.", buyEn: "With caution, raise the bar.",
-        mIt: "Vento contrario. Nel modello dai più peso al DCF che ai multipli storici (che qui sopravvalutano), privilegia leva bassa e liquidità ampia, e diffida dei target costruiti su stime che potrebbero essere riviste al ribasso.",
-        mEn: "Headwinds. In the model weigh the DCF more than historical multiples (which overstate here), favor low leverage and ample liquidity, and distrust targets built on estimates that may be cut." },
-      { it: "Difensivo", en: "Defensive", color: "red",
-        buyIt: "Meglio di no, o solo su qualità difensiva.", buyEn: "Better not, or only defensive quality.",
-        mIt: "Priorità alla difesa. L'analisi di liquidità (fonti/impieghi) diventa il primo filtro; in contrazione le stime scendono e i target invecchiano male. Cassa e bilanci solidi contano più dell'upside.",
-        mEn: "Defense first. The liquidity analysis (sources/uses) becomes the top filter; in a contraction estimates fall and targets age badly. Cash and solid balance sheets matter more than upside." },
-    ][level];
+    // Il punteggio e la postura vivono in js/plan.js: li usa anche il Piano
+    // operativo per allargare il margine di sicurezza e ridurre le posizioni.
+    // Tenerne due copie voleva dire che un giorno la vista Macro e il Piano
+    // avrebbero detto due cose diverse sullo stesso mercato.
+    const ST = Plan.stance(M);
+    const drivers = ST.drivers.map(d => ({ pts: d.pts, txt: T(d.it, d.en) }));
+    const STANCE = ST.stance;
 
     const pos = drivers.filter(d => d.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3);
     const neg = drivers.filter(d => d.pts < 0).sort((a, b) => a.pts - b.pts).slice(0, 3);
@@ -610,13 +558,481 @@
     </div>`;
   }
 
+  // ============================================================
+  // PIANO OPERATIVO — vista e sezione della scheda società
+  // Il calcolo sta tutto in js/plan.js: qui si disegna soltanto.
+  // Due stati persistiti in localStorage:
+  //   tq_planprefs   capitale, rischio, soglie (i parametri del motore)
+  //   tq_positions   le posizioni realmente aperte, tranche per tranche
+  // ============================================================
+  const PREFS_KEY = "tq_planprefs", POS_KEY = "tq_positions";
+  let PREFS = Object.assign({}, (window.Plan || {}).DEFAULTS || {});
+  let POS = {};
+  try { Object.assign(PREFS, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}")); } catch (e) { /* file:// */ }
+  try { POS = JSON.parse(localStorage.getItem(POS_KEY) || "{}") || {}; } catch (e) { POS = {}; }
+  const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(PREFS)); } catch (e) { /* */ } };
+  const savePos = () => { try { localStorage.setItem(POS_KEY, JSON.stringify(POS)); } catch (e) { /* */ } };
+
+  // Posizione "derivata": dal registro delle tranche si ricavano quantità,
+  // prezzo medio di carico e P&L. Il registro tiene i FATTI (cosa hai
+  // comprato e quando), non i totali, così restano ricalcolabili.
+  function position(t) {
+    const p = POS[t];
+    if (!p || !Array.isArray(p.tranches) || !p.tranches.length) return null;
+    const shares = p.tranches.reduce((s, x) => s + (x.sh || 0), 0);
+    if (shares <= 0) return null;
+    const cost = p.tranches.reduce((s, x) => s + (x.sh || 0) * (x.px || 0), 0);
+    const c = COMPANIES[t];
+    const px = c ? c.price : NaN;
+    // `value` è in euro (la valuta del capitale) perché serve a sommare
+    // posizioni di borse diverse nel budget di portafoglio; prezzo di carico e
+    // P&L restano nella valuta del titolo, che è come li si legge.
+    const fx = c && isFinite(c.eurRate) && c.eurRate > 0 ? c.eurRate : 1;
+    return {
+      ticker: t, shares, cost, avg: cost / shares, tranches: p.tranches,
+      trimmed: !!p.trimmed, date: p.tranches[0].d, fx,
+      valueLocal: isFinite(px) ? shares * px : NaN,
+      value: isFinite(px) ? shares * px * fx : NaN,
+      pnl: isFinite(px) ? shares * px - cost : NaN,
+      pnlPct: isFinite(px) ? (px * shares) / cost - 1 : NaN,
+    };
+  }
+  const openPositions = () => Object.keys(POS).map(position).filter(Boolean);
+
+  // Il piano di un titolo: mette insieme valutazione, storico prezzi, macro
+  // e orizzonte misurato. Un solo punto di composizione per la vista e per
+  // la sezione della scheda, così non possono divergere.
+  let _stance = null, _horizon = null;
+  function planContext() {
+    if (!window.Plan) return null;
+    if (!_stance) _stance = Plan.stance(window.TQ_MACRO);
+    if (!_horizon) {
+      const A = window.Track && window.TQ_TRACK ? Track.analyse(window.TQ_TRACK) : null;
+      _horizon = Plan.horizon(A, PREFS);
+    }
+    return { stance: _stance, horizon: _horizon };
+  }
+  function planFor(t, D) {
+    if (!window.Plan) return null;
+    const c = COMPANIES[t];
+    if (!c) return null;
+    const ctx = planContext();
+    D = D || Engine.computeAll(c, getOv(t));
+    const P = window.TQ_PRICES;
+    const s = Plan.series(P, t);
+    const bench = Plan.benchSeries(P, c._cc === "US" ? "US" : "EU");
+    return Plan.build({
+      D, key: t, scenarios: Engine.dcfScenarios(D), tech: s ? Plan.tech(s, bench) : null,
+      stance: ctx.stance, horizon: ctx.horizon, prefs: PREFS, position: position(t),
+    });
+  }
+
+  const L = o => (o ? (window.TQ_LANG === "it" ? o.it : o.en) : "");
+  const TONE = { green: "pos", red: "neg", orange: "warn", blue: "info", grey: "muted" };
+
+  // ---------- grafico settimanale con i livelli del piano ----------
+  // Le bande orizzontali sono il punto del disegno: un grafico di prezzo
+  // senza zona, stop e target sarebbe decorazione. La scala verticale
+  // include SEMPRE stop e primo target, altrimenti si vedrebbe il prezzo
+  // ma non i livelli su cui si decide.
+  function planChart(p, s) {
+    if (!s || !s.c || s.c.length < 20) return "";
+    const W = 720, H = 260, PADL = 6, PADR = 62, PADT = 10, PADB = 18;
+    const n = s.c.length;
+    const vals = s.c.concat(s.l, s.h);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    // La scala include zona e stop, MAI il target: su un titolo con +110% di
+    // upside il target trascinerebbe il massimo così in alto da schiacciare tre
+    // anni di prezzo in una riga piatta. Se il target esce dalla scala viene
+    // ancorato al bordo con una freccia — si perde la posizione esatta, si
+    // salva la leggibilità di tutto il resto.
+    const marks = [p.stop && p.stop.price, p.zone && p.zone.low, p.zone && p.zone.high].filter(isFinite);
+    lo = Math.min(lo, ...marks); hi = Math.max(hi, ...marks);
+    const pad = (hi - lo) * 0.06 || 1;
+    lo -= pad; hi += pad;
+    const x = i => PADL + (i / (n - 1)) * (W - PADL - PADR);
+    const y = v => PADT + (1 - (v - lo) / (hi - lo)) * (H - PADT - PADB);
+    const line = arr => arr.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+
+    // media a 40 settimane: la riga che il piano usa per la conferma di trend
+    const ma = [];
+    for (let i = 0; i < n; i++) {
+      if (i < 39) { ma.push(null); continue; }
+      let sum = 0; for (let k = i - 39; k <= i; k++) sum += s.c[k];
+      ma.push(sum / 40);
+    }
+    const maPts = ma.map((v, i) => v == null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)
+      .filter(Boolean).join(" ");
+
+    const band = (a, b, cls) => {
+      const y1 = y(Math.max(a, b)), y2 = y(Math.min(a, b));
+      return `<rect class="${cls}" x="${PADL}" y="${y1.toFixed(1)}" width="${(W - PADL - PADR).toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}"/>`;
+    };
+    const lvl = (v, cls, label) => {
+      if (!isFinite(v)) return "";
+      const off = v > hi ? 1 : v < lo ? -1 : 0;
+      const yy = off === 1 ? PADT + 4 : off === -1 ? H - PADB - 4 : y(v);
+      return `<line class="pc-lvl ${cls}${off ? " off" : ""}" x1="${PADL}" y1="${yy.toFixed(1)}" x2="${(W - PADR).toFixed(1)}" y2="${yy.toFixed(1)}"/>
+        <text class="pc-lab ${cls}" x="${(W - PADR + 5).toFixed(1)}" y="${(yy + 3.5).toFixed(1)}">${label}${off === 1 ? " ↑" : off === -1 ? " ↓" : ""}</text>`;
+    };
+    // tacche del carico: dove hai comprato davvero
+    const pos = position(p.key);
+    const buys = pos ? pos.tranches.map(t => {
+      const i = s.d.findIndex(d => d >= t.d);
+      const xi = i < 0 ? x(n - 1) : x(i);
+      return `<circle class="pc-buy" cx="${xi.toFixed(1)}" cy="${y(t.px).toFixed(1)}" r="4"/>`;
+    }).join("") : "";
+
+    const cur = p.currency;
+    return `<svg class="pchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+       aria-label="Weekly price with the plan levels">
+      ${p.zone ? band(p.zone.low, p.zone.high, "pc-zone") : ""}
+      ${maPts ? `<polyline class="pc-ma" points="${maPts}"/>` : ""}
+      <polyline class="pc-px" points="${line(s.c)}"/>
+      ${p.targets ? lvl(p.targets.t1.price, "t1", "T1 " + fmtN(p.targets.t1.price, 0)) : ""}
+      ${p.stop ? lvl(p.stop.price, "stop", "Stop " + fmtN(p.stop.price, 0)) : ""}
+      ${lvl(p.price, "now", fmtN(p.price, 0))}
+      ${buys}
+    </svg>
+    <div class="pc-legend"><span class="pcl pcl-zone">buy zone</span><span class="pcl pcl-ma">40-week average</span>
+      <span class="pcl pcl-t1">first target</span><span class="pcl pcl-stop">invalidation</span>
+      ${pos ? `<span class="pcl pcl-buy">your entries</span>` : ""}
+      <span class="pc-span">${s.d[0]} → ${s.d[n - 1]} · weekly · ${cur}</span></div>`;
+  }
+
+  // ---------- il blocco dei livelli, usato sia nella vista sia nella scheda ----------
+  function planLevels(p) {
+    const cur = p.currency, P = p.price;
+    const row = (lab, val, sub, cls) => `<div class="pl-row ${cls || ""}">
+      <span class="pl-lab">${lab}</span><span class="pl-val">${val}</span><span class="pl-sub">${sub || ""}</span></div>`;
+    const tr = p.tranches.map(t => row(
+      `Tranche ${t.n} · ${fmtP(t.weight, 0)}`,
+      fmtPrice(t.price, cur),
+      `${fmtPrice(p.size.byTranche[t.n - 1].value, "EUR", 0)} · ${fmtN(p.size.byTranche[t.n - 1].shares, 0)} shares`,
+      P <= t.price ? "on" : "")).join("");
+    return `<div class="pl-grid">
+      <div class="pl-col">
+        <div class="pl-head">Entry</div>
+        ${row("Buy zone", `${fmtPrice(p.zone.low, cur)} – ${fmtPrice(p.zone.high, cur)}`,
+              `fair value ${fmtPrice(p.fair, cur)} less a ${fmtP(p.mos, 0)} margin of safety`)}
+        ${tr}
+        ${row("Average cost if filled", fmtPrice(p.entryRef, cur), "the number risk and reward are measured on")}
+      </div>
+      <div class="pl-col">
+        <div class="pl-head">Exit</div>
+        ${row("First target", fmtPrice(p.targets.t1.price, cur), `fair value · trim ${fmtP(p.targets.t1.trim, 0)} · ${signP(p.targets.t1.up)} from average cost`, "t1")}
+        ${row("Second target", fmtPrice(p.targets.t2.price, cur), `${L(p.targets.t2)} · ${signP(p.targets.t2.up)}`, "t2")}
+        ${row("Invalidation", fmtPrice(p.stop.price, cur), `${signP(p.stop.dist)} from average cost · ${L(p.stop)}`, "stop")}
+        ${row("Reward / risk", fmtN(p.rr, 1) + "×", `${fmtN(p.rrFull, 1)}× counting the full plan · minimum ${fmtN(p.prefs.minRR, 1)}×`)}
+        ${row("Position", fmtPrice(p.size.value, "EUR", 0), `${fmtP(p.size.weight, 1)} of capital · ${fmtN(p.size.shares, 0)} shares · risking ${fmtPrice(p.size.riskBudget, "EUR", 0)}`)}
+      </div>
+    </div>`;
+  }
+
+  function planStatusChip(p, big) {
+    const s = p.status;
+    return `<span class="pstat ${TONE[s.tone]} ${big ? "big" : ""}">${L(s)}</span>`;
+  }
+
+  // ---------- sezione dentro la scheda società ----------
+  function secPlan(D) {
+    const c = D.company, t = c._key;
+    if (!window.Plan) return `<div class="card"><div class="empty-note">js/plan.js not loaded.</div></div>`;
+    const p = planFor(t, D);
+    const s = Plan.series(window.TQ_PRICES, t);
+    const pos = position(t);
+    const ctx = planContext();
+
+    if (!p.zone) {
+      return `<div class="card">
+        <h3>Operating plan</h3>
+        <div class="card-sub">${L(p.status)} — ${L({ it: p.status.detailIt, en: p.status.detailEn })}</div>
+        ${p.blocks.length ? `<ul class="pl-blocks">${p.blocks.map(b => `<li>${L(b)}</li>`).join("")}</ul>` : ""}
+      </div>`;
+    }
+
+    const mos = p.mosParts.map(x =>
+      `<li><span>${L(x)}</span><b class="${x.v >= 0 ? "neg" : "pos"}">${x.v >= 0 ? "+" : ""}${fmtP(x.v, 1)}</b></li>`).join("");
+
+    const posBox = pos ? `<div class="card pl-pos">
+      <h3>Your position</h3>
+      <div class="pl-posgrid">
+        <div><span>Shares</span><b>${fmtN(pos.shares, 0)}</b></div>
+        <div><span>Average cost</span><b>${fmtPrice(pos.avg, c.currency)}</b></div>
+        <div><span>Market value</span><b>${fmtPrice(pos.valueLocal, c.currency, 0)}</b></div>
+        <div><span>P&amp;L</span><b class="${cls(pos.pnl)}">${fmtPrice(pos.pnl, c.currency, 0)} · ${signP(pos.pnlPct)}</b></div>
+      </div>
+      <table class="pl-tab"><thead><tr><th>Date</th><th class="r">Shares</th><th class="r">Price</th></tr></thead><tbody>
+        ${pos.tranches.map((x, i) => `<tr><td>${x.d}</td><td class="r">${fmtN(x.sh, 0)}</td><td class="r">${fmtPrice(x.px, c.currency)}</td>
+          <td class="r"><button class="mini-btn" data-pos-del="${i}">remove</button></td></tr>`).join("")}
+      </tbody></table>
+      <div class="pl-acts">
+        <button class="mini-btn" data-pos-trim="${pos.trimmed ? "0" : "1"}">${pos.trimmed ? "undo trim" : "mark first target trimmed"}</button>
+        <button class="mini-btn danger" data-pos-close="1">close position</button>
+      </div>
+    </div>` : "";
+
+    const nextN = pos ? Math.min((pos.tranches.length || 0) + 1, p.tranches.length) : 1;
+    const sugg = p.size.byTranche[nextN - 1];
+
+    return `<div class="card pl-hero pl-${p.status.tone}">
+        <div class="pl-hero-top">
+          <div>
+            <h3>What to do now</h3>
+            <div class="pl-status">${planStatusChip(p, true)}</div>
+          </div>
+          <div class="pl-hero-px"><span>price</span><b>${fmtPrice(p.price, c.currency)}</b></div>
+        </div>
+        <p class="dg-p">${L({ it: p.status.detailIt, en: p.status.detailEn })}</p>
+        ${p.blocks.length ? `<ul class="pl-blocks">${p.blocks.map(b => `<li>${L(b)}</li>`).join("")}</ul>` : ""}
+      </div>
+
+      <div class="card">
+        <h3>Price and levels</h3>
+        <div class="card-sub">Three years of weekly bars. The band is the buy zone, split into ${p.tranches.length} tranches; the lines are the first target and the invalidation level.</div>
+        ${planChart(p, s)}
+        ${p.tech ? `<div class="pl-tech">
+          <div><span>40-week average</span><b>${fmtPrice(p.tech.ma40, c.currency)}</b></div>
+          <div><span>From 52-week high</span><b class="${cls(p.tech.dd)}">${signP(p.tech.dd)}</b></div>
+          <div><span>Weekly volatility (ATR)</span><b>${fmtP(p.tech.atrPct, 1)}</b></div>
+          <div><span>6-month move</span><b class="${cls(p.tech.mom6)}">${signP(p.tech.mom6)}</b></div>
+          <div><span>vs its market</span><b class="${cls(p.tech.rs)}">${signP(p.tech.rs)}</b></div>
+          <div><span>Trend</span><b>${{ up: "rising", repair: "bottoming", down: "still falling" }[p.tech.trend]}</b></div>
+        </div>` : `<div class="empty-note">No price history: run <code>python3 build/prices.py</code>.</div>`}
+      </div>
+
+      <div class="card">
+        <h3>The plan</h3>
+        <div class="card-sub">Every level below comes from the valuation you already see in the other sections, not from a separate model. Horizon: ${p.horizon.months} months — ${L(p.horizon)}.</div>
+        ${planLevels(p)}
+        ${p.anchors.length ? `<ul class="pl-notes">${p.anchors.map(a => `<li>${L(a)}</li>`).join("")}</ul>` : ""}
+        ${p.bearNote ? `<ul class="pl-notes"><li>Bear-case fair value ${fmtPrice(p.bear, c.currency)}: ${L(p.bearNote)}</li></ul>` : ""}
+      </div>
+
+      <div class="card">
+        <h3>Margin of safety: ${fmtP(p.mos, 0)}</h3>
+        <div class="card-sub">How far below fair value buying starts, and why exactly that far.</div>
+        <ul class="pl-mos">${mos}</ul>
+      </div>
+
+      <div class="card">
+        <h3>What would end this position</h3>
+        <div class="card-sub">Declared in advance, so the decision to sell isn't taken while the price is moving.</div>
+        <ul class="pl-inval">${p.invalidation.map(i => `<li>${L(i)}</li>`).join("")}</ul>
+      </div>
+
+      ${posBox}
+
+      <div class="card pl-log">
+        <h3>${pos ? "Add a tranche" : "Record an entry"}</h3>
+        <div class="card-sub">Records what you actually bought. It stays in this browser and never enters the model or the track record.</div>
+        <div class="pl-form">
+          <label>Date<input type="date" id="plDate" value="${new Date().toISOString().slice(0, 10)}"></label>
+          <label>Shares<input type="number" id="plSh" min="0" step="1" value="${Math.round(sugg.shares) || ""}"></label>
+          <label>Price<input type="number" id="plPx" min="0" step="0.01" value="${isFinite(p.price) ? p.price.toFixed(2) : ""}"></label>
+          <button class="btn-primary" id="plAdd">Record</button>
+        </div>
+      </div>
+
+      <p class="pl-disc">A rules engine, not investment advice: every level is arithmetic applied to the parameters you set${ctx.stance.missing ? "" : ` and to the current macro reading (${L(ctx.stance.stance)})`}. It updates on its own when the data change.</p>`;
+  }
+
+  // ---------- vista d'insieme ----------
+  function renderPlan() {
+    const box = $("#planBody");
+    if (!box) return;
+    if (!window.Plan || !window.TQ_PRICES) {
+      box.innerHTML = `<div class="empty-note">Price history missing: run <code>python3 build/prices.py</code>, then reload.</div>`;
+      return;
+    }
+    const ctx = planContext();
+    const plans = getTickers().map(t => { try { return planFor(t); } catch (e) { return null; } }).filter(Boolean);
+    const positions = openPositions();
+    const alloc = Plan.allocate(plans, PREFS, positions);
+    const upd = $("#planUpd");
+    if (upd) upd.textContent = `${plans.length} companies · ${window.TQ_PRICES.generatedAt ? window.TQ_PRICES.generatedAt.slice(0, 10) : ""}`;
+
+    const st = ctx.stance;
+    const acting = Plan.sortPlans(plans.filter(p => ["buy", "confirm"].includes(p.status.key)));
+    const waiting = Plan.sortPlans(plans.filter(p => p.ok && p.status.key === "wait"))
+      .sort((a, b) => (b.zone.high / b.price) - (a.zone.high / a.price));
+    const held = plans.filter(p => position(p.key));
+
+    // ---- riquadro macro: quanto capitale tenere esposto ----
+    const exposure = `<div class="card pl-expo pb-${st.stance.color}">
+      <h3>How much to have invested</h3>
+      <div class="pl-expo-head">
+        <span class="pb-stance">${L(st.stance)}</span>
+        <span class="pb-buy">${window.TQ_LANG === "it" ? st.stance.buyIt : st.stance.buyEn}</span>
+      </div>
+      <div class="pl-expo-grid">
+        <div><span>Target exposure</span><b>${fmtPrice(alloc.budget, "EUR", 0)}</b><i>${fmtP(alloc.expo, 0)} of ${fmtPrice(PREFS.capital, "EUR", 0)}</i></div>
+        <div><span>Already invested</span><b>${fmtPrice(alloc.held, "EUR", 0)}</b><i>${held.length} open position${held.length === 1 ? "" : "s"}</i></div>
+        <div><span>Free to deploy</span><b>${fmtPrice(alloc.budget - alloc.held, "EUR", 0)}</b><i>before today's candidates</i></div>
+        <div><span>Today's list would use</span><b>${fmtPrice(alloc.used, "EUR", 0)}</b><i>${alloc.rows.filter(r => r.fits).length} of ${alloc.rows.length} candidates fit</i></div>
+        <div><span>Risk per position</span><b>${fmtPrice(PREFS.capital * PREFS.riskPct, "EUR", 0)}</b><i>${fmtP(PREFS.riskPct, 1)} of capital</i></div>
+      </div>
+      <p class="pl-expo-note">The macro reading doesn't pick stocks: it sets how much of the capital is at work at all. That is the only lever here that acts on the whole portfolio instead of one position at a time.</p>
+    </div>`;
+
+    // ---- parametri ----
+    const num = (id, lab, v, step, sub) =>
+      `<label class="pp-f"><span>${lab}</span><input type="number" id="${id}" value="${v}" step="${step}" min="0"><i>${sub || ""}</i></label>`;
+    const params = `<div class="card pl-params">
+      <h3>Your parameters</h3>
+      <div class="card-sub">Every level in this view is a consequence of these numbers. Change one and the whole plan recalculates.</div>
+      <div class="pp-grid">
+        ${num("ppCapital", "Capital", PREFS.capital, 1000, "the base for sizing")}
+        ${num("ppRisk", "Risk per position", (PREFS.riskPct * 100).toFixed(2), 0.25, "% of capital lost if the stop is hit")}
+        ${num("ppMaxW", "Max weight", (PREFS.maxWeight * 100).toFixed(0), 1, "% of capital in one name")}
+        ${num("ppMinR", "Minimum rating", PREFS.minRating, 0.5, "below this, no new position")}
+        ${num("ppMinU", "Minimum upside", (PREFS.minUpside * 100).toFixed(0), 5, "% versus fair value")}
+        ${num("ppMinRR", "Minimum reward/risk", PREFS.minRR, 0.1, "below this the plan says no")}
+        ${num("ppMos", "Base margin of safety", (PREFS.mosBase * 100).toFixed(0), 1, "% before the adjustments")}
+        ${num("ppTrim", "Trim at first target", (PREFS.trim1 * 100).toFixed(0), 5, "% of the position")}
+      </div>
+      <div class="pp-acts"><button class="btn-ghost" id="ppReset">Back to defaults</button></div>
+    </div>`;
+
+    // ---- tabella ----
+    const rowFor = (p, extra) => {
+      const c = COMPANIES[p.key];
+      const a = alloc.rows.find(r => r.plan === p);
+      return `<tr class="pl-r" data-go="${p.key}">
+        <td class="pl-t">${logoTile(p.key, c, "pl-logo")}<div><b>${p.ticker}</b><i>${c.name}</i></div></td>
+        <td class="r">${fmtN(p.rating, 1)}</td>
+        <td class="r">${fmtPrice(p.price, p.currency)}</td>
+        <td class="r">${fmtPrice(p.zone.low, p.currency)} – ${fmtPrice(p.zone.high, p.currency)}</td>
+        <td class="r neg">${fmtPrice(p.stop.price, p.currency)}</td>
+        <td class="r pos">${fmtPrice(p.targets.t1.price, p.currency)}</td>
+        <td class="r">${fmtN(p.rr, 1)}×</td>
+        <td class="r">${extra === "alloc" && a ? fmtPrice(a.value, "EUR", 0) + (a.partial ? " *" : "") : fmtP(p.size.weight, 1)}</td>
+        <td>${planStatusChip(p)}</td>
+      </tr>`;
+    };
+    const table = (rows, head) => rows.length ? `<div class="pl-tabwrap"><table class="pl-table">
+        <thead><tr><th>Company</th><th class="r">Rating</th><th class="r">Price</th><th class="r">Buy zone</th>
+        <th class="r">Stop</th><th class="r">Target</th><th class="r">R/R</th><th class="r">${head}</th><th>Action</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>` : "";
+
+    const heldBox = held.length ? `<div class="card">
+      <h3>Open positions</h3>
+      <div class="card-sub">What the plan says about what you already own, in priority order: protect first, take profit second, add last.</div>
+      <div class="pl-tabwrap"><table class="pl-table">
+        <thead><tr><th>Company</th><th class="r">Shares</th><th class="r">Average cost</th><th class="r">Price</th>
+        <th class="r">P&amp;L</th><th class="r">Stop</th><th class="r">Target</th><th>Action</th></tr></thead>
+        <tbody>${Plan.sortPlans(held).map(p => {
+          const o = position(p.key), c = COMPANIES[p.key];
+          return `<tr class="pl-r" data-go="${p.key}">
+            <td class="pl-t">${logoTile(p.key, c, "pl-logo")}<div><b>${p.ticker}</b><i>${c.name}</i></div></td>
+            <td class="r">${fmtN(o.shares, 0)}</td><td class="r">${fmtPrice(o.avg, p.currency)}</td>
+            <td class="r">${fmtPrice(p.price, p.currency)}</td>
+            <td class="r ${cls(o.pnl)}">${signP(o.pnlPct)}</td>
+            <td class="r neg">${p.stop ? fmtPrice(p.stop.price, p.currency) : "—"}</td>
+            <td class="r pos">${p.targets ? fmtPrice(p.targets.t1.price, p.currency) : "—"}</td>
+            <td>${planStatusChip(p)}</td></tr>`;
+        }).join("")}</tbody></table></div>
+    </div>` : "";
+
+    box.innerHTML = `
+      <div class="card pl-intro">
+        <h3>From "is it cheap?" to "what do I do?"</h3>
+        <div class="card-sub">Aequm values a company: it says whether the price is below or above what the business is worth. This view turns that into an executable plan — where to buy, in how many steps, with what size, where the thesis breaks and where to take profit. Horizon ${planContext().horizon.months} months: ${L(planContext().horizon)}. Nothing here is a recommendation; it is arithmetic on the parameters below.</div>
+      </div>
+      ${exposure}
+      ${heldBox}
+      <div class="card">
+        <h3>Ready now${acting.length ? ` · ${acting.length}` : ""}</h3>
+        <div class="card-sub">Price inside the buy zone. Those marked "awaiting confirmation" are cheap but still falling: the plan holds until the decline stops. The size column shows what fits in the remaining room, "*" means a partial fill.</div>
+        ${table(acting.map(p => rowFor(p, "alloc")).join(""), "Size") ||
+          `<div class="empty-note">No company is in its buy zone today. That is a result, not an error: it means nothing is cheap enough versus what the model thinks it is worth.</div>`}
+      </div>
+      <div class="card">
+        <h3>Closest to the zone${waiting.length ? ` · ${waiting.length}` : ""}</h3>
+        <div class="card-sub">They pass every filter but the price hasn't fallen enough to cover the margin of safety yet. Sorted by how little is missing.</div>
+        ${table(waiting.slice(0, 15).map(p => rowFor(p)).join(""), "Weight")}
+      </div>
+      ${params}
+      <div class="card">
+        <h3>How the levels are built</h3>
+        <ul class="tr-meth">
+          <li><b>The anchor is value, the chart is only timing.</b> The buy zone is the fair value from the three valuation methods, less a margin of safety. Moving averages and supports only decide <i>when</i> to enter that zone, never <i>whether</i> a stock is worth owning.</li>
+          <li><b>The margin of safety is not fixed.</b> It widens with the stock's own volatility, with a hostile macro backdrop and with a low rating; it narrows on quality. Its components are listed on each company's page.</li>
+          <li><b>Never above the market.</b> When a stock is so cheap that the value-derived level sits above the current price, the zone re-anchors to the price: nobody pays more than what is being asked.</li>
+          <li><b>Buying happens in tranches.</b> No valuation model finds the low. Three staged entries make the average cost an average instead of a bet on one day.</li>
+          <li><b>The stop is thesis invalidation.</b> On a one-year horizon a tight stop is hit by noise. It sits below the 20-week low and 1.5 ATR below the last tranche, and is joined by three fundamental invalidations: rating, liquidity, target.</li>
+          <li><b>Size comes from risk, not from conviction alone.</b> The same amount is risked on every position; a wider stop therefore means fewer shares. Conviction and the macro reading only cut that size, never raise it.</li>
+          <li><b>The horizon is measured, not chosen.</b> When the track record is long enough it decides which horizon the rating actually predicts. Until then the default is used and said out loud.</li>
+        </ul>
+      </div>`;
+  }
+
+  // interazioni della vista Piano
+  const planBodyEl = $("#planBody");
+  if (planBodyEl) {
+    planBodyEl.addEventListener("click", e => {
+      const go = e.target.closest("tr[data-go]");
+      if (go) { selectCompany(go.dataset.go); activateSection("piano"); return; }
+      if (e.target.id === "ppReset") {
+        PREFS = Object.assign({}, Plan.DEFAULTS);
+        savePrefs(); renderPlan();
+      }
+    });
+    planBodyEl.addEventListener("change", e => {
+      const map = {
+        ppCapital: ["capital", 1], ppRisk: ["riskPct", 0.01], ppMaxW: ["maxWeight", 0.01],
+        ppMinR: ["minRating", 1], ppMinU: ["minUpside", 0.01], ppMinRR: ["minRR", 1],
+        ppMos: ["mosBase", 0.01], ppTrim: ["trim1", 0.01],
+      };
+      const m = map[e.target.id];
+      if (!m) return;
+      const v = parseFloat(e.target.value);
+      if (!isFinite(v) || v < 0) return;
+      PREFS[m[0]] = v * m[1];
+      savePrefs(); renderPlan();
+    });
+  }
+
+  // interazioni del registro posizioni (dentro la scheda società)
+  function planSectionClick(e) {
+    if (!current) return;
+    const t = current.company._key;
+    if (e.target.id === "plAdd") {
+      const d = $("#plDate").value, sh = parseFloat($("#plSh").value), px = parseFloat($("#plPx").value);
+      if (!d || !isFinite(sh) || sh <= 0 || !isFinite(px) || px <= 0) return;
+      POS[t] = POS[t] || { tranches: [] };
+      POS[t].tranches.push({ d, sh, px });
+      POS[t].tranches.sort((a, b) => a.d.localeCompare(b.d));
+      savePos(); refreshPlanSection();
+      return;
+    }
+    const del = e.target.closest("[data-pos-del]");
+    if (del && POS[t]) {
+      POS[t].tranches.splice(+del.dataset.posDel, 1);
+      if (!POS[t].tranches.length) delete POS[t];
+      savePos(); refreshPlanSection();
+      return;
+    }
+    const trim = e.target.closest("[data-pos-trim]");
+    if (trim && POS[t]) { POS[t].trimmed = trim.dataset.posTrim === "1"; savePos(); refreshPlanSection(); return; }
+    const close = e.target.closest("[data-pos-close]");
+    if (close && POS[t]) { delete POS[t]; savePos(); refreshPlanSection(); }
+  }
+  function refreshPlanSection() {
+    if (!current) return;
+    // il MutationObserver di i18n.js traduce da solo il DOM appena inserito
+    const sec = $("#sec-piano");
+    if (sec) sec.innerHTML = secPlan(current);
+  }
+
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "track", "macro", "dashboard"];
+  const VIEWS = ["landing", "allstocks", "plan", "track", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
+    if (name === "plan") renderPlan();
     if (name === "track") renderTrack();
     if (name === "macro") renderMacro();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
@@ -1017,6 +1433,7 @@
     const add = (id, html) => { const s = el("section", "sec", html); s.id = "sec-" + id; box.appendChild(s); };
 
     add("sintesi", secSintesi(D));
+    add("piano", secPlan(D));
     add("riclassifiche", secRiclassifiche(D));
     add("business", secBusiness(D));
     add("finanziario", secFinanziario(D));
@@ -1042,6 +1459,7 @@
   $("#sections").addEventListener("click", e => {
     if (!current) return;
     const t = current.company._key;
+    planSectionClick(e);                       // registro delle posizioni (sezione Piano)
     // test di rilevanza: Auto (rimuove override) / SI (true) / NO (false)
     const relBtn = e.target.closest(".seg[data-rel] button");
     if (relBtn) {

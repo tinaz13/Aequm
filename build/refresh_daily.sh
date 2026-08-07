@@ -39,6 +39,12 @@ fi
 # Va DOPO build.py, così fotografa i dati appena aggiornati.
 node track.js || true
 
+# Storico settimanale dei prezzi (Yahoo) → vista Piano operativo: zone di
+# ingresso, supporti, volatilità e stop si calcolano da qui. Va DOPO build.py
+# perché riscala ogni serie sulla valuta di bilancio usando il prezzo appena
+# scritto in companies.json.
+python3 prices.py || true
+
 # Indicatori macro e fase del ciclo (FRED, nessuna chiave) → vista Macro.
 python3 macro.py || true
 

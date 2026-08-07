@@ -48,5 +48,15 @@
     } catch (e) { /* idem */ }
   }
 
+  // storico settimanale dei prezzi (build/prices.py): serve al Piano operativo
+  // per zone, supporti e volatilità. Assente = il Piano lo dichiara e resta
+  // sulla sola valutazione, il resto del sito non se ne accorge.
+  if (!window.TQ_PRICES) {
+    try {
+      const res = await fetch("data/prices.json", { cache: "no-store" });
+      if (res.ok) window.TQ_PRICES = await res.json();
+    } catch (e) { /* idem */ }
+  }
+
   if (window.TQ_init) window.TQ_init();
 })();

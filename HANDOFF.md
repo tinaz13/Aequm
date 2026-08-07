@@ -35,13 +35,18 @@ lingua italiana. I dati sono **reali** (Financial Modeling Prep) e si aggiornano
 
 ## 3. Struttura dei file
 ```
-index.html                 struttura: sidebar + 5 view (landing, allstocks, watchlist, news, dashboard)
+index.html                 struttura: sidebar + 6 view (landing, allstocks, plan, track, macro, dashboard)
 styles.css                 tutto lo stile (dark, variabili CSS, responsive)
 js/data.js                 6 società demo (fallback) + QUALITATIVE_QUESTIONS + BUSINESS_CRITERIA
 js/companies-data.js       DATI REALI incorporati (window.TQ_DATA) — generato da build.py, per file://
 js/engine.js               MOTORE: tutte le formule del metodo (computeAll)
 js/app.js                  UI: rendering sezioni, grafici SVG, watchlist, override, navigazione
 js/boot.js                 carica i dati reali (TQ_DATA o fetch data/companies.json) sui demo
+js/plan.js                 PIANO OPERATIVO: zona d'ingresso, tranche, stop, target, sizing (motore puro)
+js/prices-data.js          storico settimanale incorporato (window.TQ_PRICES) — generato da build/prices.py
+data/prices.json           storico settimanale per hosting http
+build/prices.py            scarica 3 anni di barre settimanali da Yahoo (+ indici) e riscala in valuta di bilancio
+build/test_plan.js         invarianti del piano su tutte le società (node build/test_plan.js) — deve PASSARE
 js/i18n.js                 SELETTORE LINGUA IT/EN: traduce a runtime tutto il DOM (dizionario IT→EN +
                            regole per le frasi interpolate) + formattatori numerici per-locale. Caricato
                            PRIMA di app.js. Stringa non nel dizionario → resta in IT (fallback). tq_lang in
@@ -104,8 +109,58 @@ motivazione, es. multipli su growth stock).
 - **Giudizi manuali + rilevanza** (`tq_overrides`): menu a tendina nel Profilo di business e Mkt
   qualitativo per correggere le stime automatiche; toggle Auto/SI/NO per la rilevanza dei 3 metodi.
 - **Sidebar comprimibile** (`tq_sidebar`): pulsante in alto accanto al logo.
+- **Posizioni del Piano operativo** (`tq_positions`): {ticker: {tranches:[{d,sh,px}], trimmed}} — i FATTI
+  (cosa hai comprato e quando), non i totali, che restano ricalcolabili. Non entrano MAI nel modello
+  né nel track record.
+- **Parametri del Piano** (`tq_planprefs`): capitale, rischio per posizione, soglie (rating, upside,
+  rendimento/rischio), margine di sicurezza base, alleggerimento al primo target. Partono da
+  `Plan.DEFAULTS`; "Back to defaults" li azzera.
 
 ## 7. Cosa è stato fatto di recente (ultime sessioni)
+0r. **(7/8/2026) PIANO OPERATIVO: da "è caro o a sconto?" a "cosa faccio".**
+   Nuova sezione per lo swing lungo / quasi investimento (orizzonte 6-18 mesi)
+   basata su fondamentali + macro, con punti di ingresso e uscita. Quattro pezzi:
+   (1) **`build/prices.py`** — 3 anni di barre SETTIMANALI (chiusura/max/min) da
+   Yahoo per tutte le società di companies.json + due indici (^GSPC, ^STOXX50E)
+   → `data/prices.json` + `js/prices-data.js` (window.TQ_PRICES), 720 KB, 193/193
+   società. I calendari settimanali identici sono memorizzati UNA volta in `cals`
+   e referenziati per indice (`ci`). Ogni serie è **riscalata nella valuta di
+   bilancio** con lo stesso fattore che allinea l'ultima barra al prezzo di
+   companies.json (Londra quota in penny: senza, i livelli sbagliavano di 100
+   volte). Lanciato da refresh_daily.sh DOPO build.py.
+   (2) **`js/plan.js`** — motore puro (come engine.js/track.js): zona di acquisto
+   = fair value − margine di sicurezza variabile (volatilità ATR settimanale +
+   rating + macro), divisa in 3 tranche 40/30/30; stop sotto il minimo a 20
+   settimane e 1,5 ATR sotto l'ultima tranche, con tetto al 35%; target T1 = fair
+   value (alleggerimento 50%), T2 = fair value dello scenario bull del DCF;
+   sizing dal RISCHIO (capitale × 1% ÷ distanza dallo stop) con tetti per peso,
+   convinzione e macro; `allocate()` impone il budget di portafoglio complessivo
+   (l'esposizione target la detta la macro). `stance(M)` = la postura macro,
+   spostata qui da app.js perché la usano sia il Piano sia la vista Macro.
+   (3) **UI**: vista `#plan` in sidebar (esposizione, posizioni aperte, "Ready
+   now", "Closest to the zone", parametri modificabili, metodologia) + sezione
+   **Plan** nella scheda società (cosa fare adesso, grafico settimanale con zona/
+   stop/target disegnati, livelli, scomposizione del margine di sicurezza,
+   invalidazioni, registro delle tranche).
+   (4) **Registro posizioni** in localStorage `tq_positions` (tranche con data/
+   quantità/prezzo) e parametri in `tq_planprefs`. Il piano diventa dinamico:
+   Compra tranche N → Tieni → Aggiungi tranche → Alleggerisci → Esci.
+   **Test**: `node build/test_plan.js` gira su tutte le 193 società e verifica le
+   invarianti (zona sotto il fair value, stop sotto la zona, target sopra il
+   carico, rischio entro il budget, peso entro il tetto, rr coerente coi livelli).
+   Stato al 7/8: 28 "compra", 7 "manca la conferma", 146 fuori dai criteri.
+   ⚠️ **Quattro trappole trovate e chiuse** (rileggerle prima di toccare il
+   modulo): (a) la zona calcolata solo sul fair value proponeva di comprare SOPRA
+   il prezzo di mercato per i titoli molto a sconto — ora si riancora al prezzo;
+   (b) il rating registrato usa `_key` e non `ticker` (NOVO-B.CO ≠ NOVO-B), e
+   `_key` esiste solo dopo selectCompany: il piano se lo fa passare esplicitamente;
+   (c) capitale in euro e prezzi in valuta di bilancio: ogni conversione passa da
+   `eurRate`, sia nel sizing sia nel valore delle posizioni aperte;
+   (d) la scala del grafico ESCLUDE il target, altrimenti un titolo a +110% di
+   upside schiacciava tre anni di prezzo in una riga piatta (il livello fuori
+   scala viene ancorato al bordo con una freccia).
+   NON è consulenza finanziaria: è un motore di regole deterministico, ogni
+   livello è aritmetica sui parametri dichiarati in `Plan.DEFAULTS`.
 0q. **(13/7/2026) 4 nuove feature: sensitività DCF, deep-link, badge macro, portafoglio.**
    (1) SENSITIVITÀ LIVE: `Engine.dcfWhatIf(D,{wacc,g,exitM})` (riusa fcff/nopat/ebitda/
    terminalROE/bridge già calcolati) + pannello "E se…" nel DCF con 3 slider che
@@ -348,8 +403,14 @@ python3 build.py --us-only --add-new --limit 20
 # forzare il ricontrollo dei simboli bloccati (es. dopo aver attivato il piano a pagamento)
 python3 build.py --us-only --tickers AVGO,ORCL,CRM   # --tickers ignora premium_locked.json
 
-# test del motore (deve passare)
+# test del motore (devono passare tutti)
 python3 build/test_transform.py
+node build/test_track.js
+node build/test_plan.js            # invarianti del piano operativo su tutte le società
+node build/validate.js             # invarianti strutturali dei dati
+
+# aggiornare lo storico prezzi del Piano operativo (Yahoo, nessuna chiave)
+python3 build/prices.py            # ~4 minuti per 193 società, scrive data/prices.json + js/prices-data.js
 
 # stato git / commit
 cd "/Users/tommasotinazzi/TINAZ QUANT"; git status; git log --oneline

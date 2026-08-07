@@ -39,6 +39,10 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-6M21 19H3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span class="nav-label">All companies</span>
     </button>
+    <button data-view="plan" title="Operating plan">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h11M4 12h16M4 18h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="6" r="2" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="18" r="2" stroke="currentColor" stroke-width="2"/></svg>
+      <span class="nav-label">Plan</span>
+    </button>
     <button data-view="track" title="Track record">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3.5v17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/></svg>
       <span class="nav-label">Track record</span>
@@ -244,6 +248,15 @@
 </section>
 
 <!-- TRACK RECORD -->
+<!-- ===== PIANO OPERATIVO ===== -->
+<section id="plan" class="view allstocks hidden">
+  <header class="allstocks-head">
+    <h2>Operating plan</h2>
+    <span class="allstocks-count" id="planUpd"></span>
+  </header>
+  <div id="planBody"></div>
+</section>
+
 <section id="track" class="view allstocks hidden">
   <div class="allstocks-head">
     <h2 class="allstocks-title">Track record</h2>
@@ -286,6 +299,7 @@
   <div class="section-nav-wrap">
     <nav class="section-nav" id="sectionNav" aria-label="Analysis sections">
       <button data-sec="sintesi" class="active">Summary</button>
+      <button data-sec="piano">Plan</button>
       <button data-sec="riclassifiche">Statements</button>
       <button data-sec="business">Business</button>
       <button data-sec="finanziario">Financial</button>
@@ -316,8 +330,10 @@
 <script src="js/macro-data.js"></script>
 <script src="js/track-data.js"></script>
 <script src="js/track.js"></script>
+<script src="js/prices-data.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/plan.js"></script>
 <script src="js/app.js"></script>
 <script src="js/boot.js"></script>
 <script src="js/vendor/three.min.js"></script>
