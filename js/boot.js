@@ -39,24 +39,9 @@
     } catch (e) { /* file:// blocca fetch: si usano i dati incorporati o demo */ }
   }
 
-  // storico del track record: se non è incorporato si prova il JSON.
-  // Assente = la vista mostra lo stato "in accumulo", non un errore.
-  if (!window.TQ_TRACK) {
-    try {
-      const res = await fetch("data/track.json", { cache: "no-store" });
-      if (res.ok) window.TQ_TRACK = await res.json();
-    } catch (e) { /* idem */ }
-  }
-
-  // storico settimanale dei prezzi (build/prices.py): serve al Piano operativo
-  // per zone, supporti e volatilità. Assente = il Piano lo dichiara e resta
-  // sulla sola valutazione, il resto del sito non se ne accorge.
-  if (!window.TQ_PRICES) {
-    try {
-      const res = await fetch("data/prices.json", { cache: "no-store" });
-      if (res.ok) window.TQ_PRICES = await res.json();
-    } catch (e) { /* idem */ }
-  }
+  // Qui si scaricavano anche data/track.json e data/prices.json, per le viste
+  // "Track record" e "Piano operativo". Tolte quelle viste, erano due richieste
+  // di rete per dati che nessuna pagina legge più.
 
   if (window.TQ_init) window.TQ_init();
 })();

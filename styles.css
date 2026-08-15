@@ -125,7 +125,14 @@ button { font-family: inherit; cursor: pointer; }
   display: grid; grid-template-columns: repeat(4, 1fr);
   max-width: 1120px; width: 100%; margin: 0 auto;
   padding: 26px clamp(24px, 5vw, 68px) 30px;
-  border-top: 1px solid var(--border);
+  /* il filo superiore è dipinto come sfondo, non come border: così
+     js/hero-motion.js può disegnarlo da sinistra animando --strip-line,
+     senza aggiungere uno pseudo-elemento che la griglia conterebbe come
+     quinta colonna. Senza JS resta pieno, identico a prima. */
+  background-image: linear-gradient(var(--border), var(--border));
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: var(--strip-line, 100%) 1px;
 }
 .hero-strip > div { display: flex; flex-direction: column; gap: 4px; }
 .hero-strip b { font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -141,8 +148,27 @@ button { font-family: inherit; cursor: pointer; }
   width: min(760px, 82%); height: 1px;
   background: linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent);
 }
+/* Stati iniziali della coreografia d'entrata. Vivono sotto .hero-motion,
+   classe che js/hero-motion.js mette solo quando animerà davvero (GSAP
+   presente e nessuna richiesta di ridurre il movimento): senza, bottoni e
+   numeri non vengono mai nascosti. Si tocca solo l'opacità e la posizione
+   verticale — font, colori e dimensioni restano quelli del sito. */
+.hero-motion .hero-cta > *,
+.hero-motion .hero-strip > div { opacity: 0; }
+.hero-motion .hero-strip { --strip-line: 0%; }
+
+/* La luce di sfondo respira: un movimento lentissimo e di pochi pixel, così
+   la hero non è mai del tutto ferma senza che si legga come "qualcosa che si
+   muove". È trasformazione pura, quindi non ricalcola il layout. */
+@keyframes heroGlowDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-1.6%, 1.1%, 0) scale(1.045); }
+  100% { transform: translate3d(1.4%, -0.8%, 0) scale(1.02); }
+}
 .hero-glow {
   position: absolute; inset: -34% -20% auto; height: 780px; pointer-events: none;
+  animation: heroGlowDrift 26s cubic-bezier(.4,0,.6,1) infinite alternate;
+  will-change: transform;
   background:
     radial-gradient(640px 360px at 28% 58%, rgba(10,132,255,0.26), transparent 70%),
     radial-gradient(620px 340px at 72% 40%, rgba(94,92,230,0.24), transparent 70%),
@@ -165,7 +191,13 @@ button { font-family: inherit; cursor: pointer; }
 @keyframes heroFluidIn { from { opacity: 0; } to { opacity: 0.62; } }
 /* il testo del hero resta sopra al fluido */
 .hero-title, .hero-sub { z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .hero-fluid { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-fluid { display: none; }
+  .hero-glow { animation: none; }
+  .hero-motion .hero-cta > *,
+  .hero-motion .hero-strip > div { opacity: 1; }
+  .hero-motion .hero-strip { --strip-line: 100%; }
+}
 .hero-title {
   position: relative;
   font-size: clamp(44px, 7.4vw, 88px); font-weight: 600;

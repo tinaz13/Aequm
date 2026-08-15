@@ -39,14 +39,6 @@
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V10M10 19V5M16 19v-6M21 19H3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span class="nav-label">All companies</span>
     </button>
-    <button data-view="plan" title="Operating plan">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h11M4 12h16M4 18h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="19" cy="6" r="2" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="18" r="2" stroke="currentColor" stroke-width="2"/></svg>
-      <span class="nav-label">Plan</span>
-    </button>
-    <button data-view="track" title="Track record">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3.5v17h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15l4-4 3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="8" r="1.6" fill="currentColor"/></svg>
-      <span class="nav-label">Track record</span>
-    </button>
     <button data-view="macro" title="Macro">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
       <span class="nav-label">Macro</span>
@@ -68,7 +60,7 @@
       <p class="hero-sub" data-split="words" data-split-immediate data-split-delay="32" data-split-duration="0.85" data-split-start="0.45" data-split-y="22">Eleven linked analyses, from restated financials through to a discounted cash flow, computed every morning on real data and ending in one rating and one target price.</p>
       <div class="hero-cta">
         <button class="btn-primary" data-view="allstocks">↳ Browse the companies</button>
-        <button class="btn-ghost" data-view="track">See the track record</button>
+        <button class="btn-ghost" data-view="macro">See the macro picture</button>
       </div>
     </div>
     <div class="hero-strip" aria-label="Coverage at a glance">
@@ -252,18 +244,6 @@
 <!-- densità da terminale: la classe `term` limita quello stile a questa
      vista, il resto del sito resta com'è. L'intestazione la disegna app.js
      (barra di stato con i valori del portafoglio), non l'HTML statico. -->
-<section id="plan" class="view allstocks hidden term">
-  <div id="planBody"></div>
-</section>
-
-<section id="track" class="view allstocks hidden">
-  <div class="allstocks-head">
-    <h2 class="allstocks-title">Track record</h2>
-    <span class="allstocks-count" id="trackSpan"></span>
-  </div>
-  <div id="trackBody"></div>
-</section>
-
 <!-- MACRO -->
 <section id="macro" class="view allstocks hidden">
   <div class="allstocks-head">
@@ -326,12 +306,9 @@
 <script src="js/companies-data.js"></script>
 <script src="js/logos-data.js"></script>
 <script src="js/macro-data.js"></script>
-<script src="js/track-data.js"></script>
-<script src="js/track.js"></script>
-<script src="js/prices-data.js"></script>
-<script src="js/portfolio-data.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/report.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/app.js"></script>
 <script src="js/boot.js"></script>
@@ -341,5 +318,6 @@
 <script src="js/vendor/ScrollTrigger.min.js"></script>
 <script src="js/vendor/SplitText.min.js"></script>
 <script src="js/split-text.js"></script>
+<script src="js/hero-motion.js"></script>
 </body>
 </html>

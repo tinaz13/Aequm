@@ -808,9 +808,10 @@
   // traduce una coda tipo "3,45 · Buono" mantenendo il numero e traducendo il giudizio
   function tpTail(s) { return s.replace(/ · (.+)$/, function (m, w) { return " · " + tp(w); }); }
 
-  // traduce una singola stringa (frase)
-  function tp(s) {
-    if (LANG !== "en" || s == null) return s;
+  // traduce una singola stringa (frase) verso l'inglese, SEMPRE, senza
+  // guardare la lingua scelta per il sito
+  function tpEn(s) {
+    if (s == null) return s;
     if (Object.prototype.hasOwnProperty.call(DICT, s)) return DICT[s];
     for (var i = 0; i < RULES.length; i++) {
       var out = s.replace(RULES[i][0], RULES[i][1]);
@@ -818,7 +819,17 @@
     }
     return s;
   }
+
+  // traduce una singola stringa (frase) seguendo la lingua del sito
+  function tp(s) {
+    if (LANG !== "en" || s == null) return s;
+    return tpEn(s);
+  }
   window.TQ_tp = tp;
+  // Il report PDF è in inglese anche quando il sito è in italiano: è un
+  // documento che si allega e si gira a qualcun altro, e la lingua della
+  // schermata da cui è stato scaricato non c'entra con chi lo leggerà.
+  window.TQ_tpEn = tpEn;
 
   // ---------- traduzione del DOM ----------
   var ATTRS = ["title", "aria-label", "placeholder", "alt"];

@@ -36,29 +36,21 @@ if [ $VALID -ne 0 ]; then
   echo "    numeri che il modello stesso considera impossibili."
 fi
 
-# Track record: registra che cosa il modello dice OGGI (prezzo, rating, target)
-# per ogni società. È la base della vista "Track record": senza un'istantanea
-# al giorno non si può misurare a posteriori quanto l'analisi ci prende.
-# Va DOPO build.py, così fotografa i dati appena aggiornati.
-node track.js || true
+# NB: le viste "Track record" e "Piano operativo" sono state rimosse dal sito.
+# Qui giravano `node track.js` (uno snapshot al giorno) e `node portfolio.js`
+# (il portafoglio simulato): non servono più a nulla che il sito mostri, e
+# scrivevano due file che nessuna pagina carica più. Restano nel repo, non
+# nella run giornaliera.
 
-# Storico dei prezzi (Yahoo) → vista Piano operativo: zone di ingresso,
-# supporti, volatilità, stop e grafico a candele si calcolano da qui.
-# Va DOPO build.py per due motivi: legge l'elenco delle società da
-# companies.json, e ci RISCRIVE dentro l'ultima chiusura di ognuna — così
-# anche le società i cui bilanci build.py non è riuscito ad aggiornare
-# lavorano almeno su un prezzo di oggi.
+# Storico dei prezzi (Yahoo). Serviva al Piano operativo, che non c'è più, ma
+# resta nella run per un motivo che vale da solo: RISCRIVE dentro
+# companies.json l'ultima chiusura di ogni società, così anche quelle i cui
+# bilanci build.py non è riuscito ad aggiornare lavorano almeno su un prezzo
+# di oggi. Il file js/prices-data.js che produce non è più caricato dal sito.
 python3 -u prices.py || true
 
 # Indicatori macro e fase del ciclo (FRED, nessuna chiave) → vista Macro.
 python3 macro.py || true
-
-# Portafoglio automatico: applica da solo le regole del Piano operativo
-# (apre tranche, alleggerisce ai target, chiude su stop e invalidazioni) su un
-# portafoglio simulato. Va DOPO prices.py e macro.py perché legge prezzi,
-# storico e regime del giorno appena aggiornati. Rilanciarlo nello stesso
-# giorno non fa nulla: le operazioni non si ripetono.
-node portfolio.js || true
 
 # Loghi societari (CDN pubblico, nessuna chiave): scarica solo quelli mancanti,
 # quindi a regime non fa nulla. Serve quando entrano società nuove.

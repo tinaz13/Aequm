@@ -117,26 +117,126 @@
     api.rule = (o2) => {
       const c = (o2 || {}), thick = c.thickness || 0.6;
       need(thick + 2);
-      buf += `${rgb(c.color || [0.12, 0.12, 0.14])} RG ${thick} w ${mx} ${H - y} m ${W - mx} ${H - y} l S\n`;
-      y += thick;
+      const x0 = c.x != null ? c.x : mx, x1 = c.x2 != null ? c.x2 : W - mx;
+      const yy = c.y != null ? c.y : y;
+      buf += `${rgb(c.color || [0.12, 0.12, 0.14])} RG ${thick} w ${x0} ${H - yy} m ${x1} ${H - yy} l S\n`;
+      if (c.y == null) y += thick;
       return api;
     };
+
+    // ---------- disegno vettoriale ----------
+    // Le coordinate arrivano da SOPRA, come tutto il resto del documento:
+    // chi scrive il report ragiona in "quanto sono sceso dalla testata", non
+    // nel sistema del PDF che parte dal piede della pagina. La conversione
+    // sta qui dentro una volta sola.
+    //
+    // Perché vettoriale e non immagini: un grafico disegnato con rettangoli
+    // pesa qualche centinaio di byte, resta nitido a qualsiasi zoom e non
+    // obbliga a incorporare una libreria di rasterizzazione. Il PDF continua
+    // a uscire sui 30 KB con testo vero, cercabile e copiabile.
+
+    // rettangolo, con angoli tondi se `r` > 0 (quattro Bézier, costante 0,5523)
+    api.rect = function (o2) {
+      const c = o2 || {};
+      const x = c.x != null ? c.x : mx, w = c.w != null ? c.w : maxW, h = c.h || 0;
+      const yTop = c.y != null ? c.y : y;
+      const yb = H - yTop - h;                       // bordo inferiore, sistema PDF
+      const r = Math.min(c.r || 0, w / 2, h / 2);
+      let path;
+      if (r > 0) {
+        const k = r * 0.5523;
+        path = `${x + r} ${yb} m ` +
+          `${x + w - r} ${yb} l ${x + w - r + k} ${yb} ${x + w} ${yb + r - k} ${x + w} ${yb + r} c ` +
+          `${x + w} ${yb + h - r} l ${x + w} ${yb + h - r + k} ${x + w - r + k} ${yb + h} ${x + w - r} ${yb + h} c ` +
+          `${x + r} ${yb + h} l ${x + r - k} ${yb + h} ${x} ${yb + h - r + k} ${x} ${yb + h - r} c ` +
+          `${x} ${yb + r} l ${x} ${yb + r - k} ${x + r - k} ${yb} ${x + r} ${yb} c h`;
+      } else {
+        path = `${x} ${yb} ${w} ${h} re`;
+      }
+      let op = "";
+      if (c.fill) { buf += `${rgb(c.fill)} rg\n`; op = "f"; }
+      if (c.stroke) {
+        buf += `${rgb(c.stroke)} RG ${c.lw != null ? c.lw : 0.6} w\n`;
+        op = c.fill ? "B" : "S";
+      }
+      if (!op) return api;
+      buf += `${path} ${op}\n`;
+      return api;
+    };
+
+    api.line = function (o2) {
+      const c = o2 || {};
+      buf += `${rgb(c.color || [0.5, 0.5, 0.52])} RG ${c.lw != null ? c.lw : 0.6} w ` +
+             `${c.x1} ${H - c.y1} m ${c.x2} ${H - c.y2} l S\n`;
+      return api;
+    };
+
+    // barra di riempimento su binario: la forma con cui il report mostra
+    // "quanto vale questo punteggio sul suo massimo", ripetuta identica per
+    // i dieci driver di business, i sette indici finanziari e le dodici
+    // domande qualitative — così tre scale diverse si leggono a colpo d'occhio.
+    api.bar = function (o2) {
+      const c = o2 || {};
+      const w = c.w, h = c.h || 4.4, r = c.r != null ? c.r : h / 2;
+      const pct = Math.max(0, Math.min(1, c.pct || 0));
+      api.rect({ x: c.x, y: c.y, w, h, r, fill: c.track || [0.90, 0.90, 0.92] });
+      if (pct > 0) api.rect({ x: c.x, y: c.y, w: Math.max(w * pct, h), h, r, fill: c.fill || [0, 0.376, 0.874] });
+      return api;
+    };
+
+    // ---------- righe a colonne allineate ----------
+    // cells: [{ t, x, w, align, b, size, color, leading }]
+    // Tutte le celle partono dalla STESSA y e la riga si chiude sotto la più
+    // alta: è ciò che tiene incolonnate le tabelle quando una descrizione va
+    // a capo su due righe e le altre no.
+    api.row = function (cells, o2) {
+      const c = o2 || {};
+      const size = c.size || 8.4, leading = c.leading || size * 1.34;
+      need(c.minHeight || leading);
+      const y0 = y;
+      let yMax = y0;
+      for (const cell of cells) {
+        if (cell.t == null || cell.t === "") continue;
+        y = y0 + (cell.dy || 0);
+        api.text(Array.isArray(cell.t) ? cell.t : [{ t: String(cell.t), b: !!cell.b, c: cell.color }],
+          { size: cell.size || size, leading: cell.leading || leading, align: cell.align || "left",
+            color: cell.color || c.color, width: cell.w, indent: cell.x - mx });
+        if (y > yMax) yMax = y;
+      }
+      y = Math.max(yMax, y0 + (c.minHeight || 0));
+      y += c.after || 0;
+      return api;
+    };
+
+    // spazio garantito: se il blocco che sto per disegnare non ci sta,
+    // si cambia pagina PRIMA di cominciarlo, invece di spezzarlo a metà
+    api.keep = h => { need(h); return api; };
+    api.room = room;
 
     // ---------- testo ----------
     // runs: [{t, b?:bold, c?:[r,g,b]}] · opzioni: size, leading, align
     // ("left" | "right" | "center" | "justify"), tracking, color, indent
-    api.text = function (runs, o2) {
-      const c = o2 || {};
+    // Impaginazione di un blocco di testo: tokenizzazione e composizione
+    // delle righe, SENZA disegnare nulla. Sta a parte perché serve due
+    // volte — una per rendere, una per sapere in anticipo quanto sarà
+    // alto un paragrafo prima di disegnargli il fondino dietro.
+    function layout(runs, c) {
       const size = c.size || 9.6;
       const leading = c.leading || size * 1.45;
-      const align = c.align || "left";
       const tracking = c.tracking || 0;
       const indent = c.indent || 0;
-      const width = (c.width != null ? c.width : maxW) - indent;
+      // `indent` sposta la colonna a destra, `width` è la larghezza REALE
+      // della colonna. Prima width veniva ridotta di indent, il che va bene
+      // per un rientro dentro la gabbia (elenchi puntati) ma è sbagliato per
+      // una tabella: la colonna delle descrizioni, indentata di 122 punti,
+      // si ritrovava larga 92 invece di 214 e andava a capo ogni tre parole,
+      // e le celle allineate a destra finivano fuori posto. Chi non passa
+      // width continua ad avere lo spazio residuo dopo il rientro.
+      const width = c.width != null ? c.width : maxW - indent;
       const baseColor = c.color || [0.07, 0.07, 0.08];
       const list = Array.isArray(runs) ? runs : [{ t: String(runs) }];
 
-      // 1) tokenizzazione in parole, conservando corsivo/grassetto e colore
+      // 1) tokenizzazione in parole, conservando grassetto e colore
       const words = [];
       for (const r of list) {
         const txt = toWinAnsi(r.t);
@@ -148,7 +248,6 @@
                        w: widthOf(p, size, !!r.b, tracking) });
         }
       }
-      if (!words.length) return api;
       const spaceW = w => widthOf(" ", size, w.b, tracking);
 
       // 2) composizione delle righe (greedy: sufficiente per un testo continuo)
@@ -161,6 +260,23 @@
         cur.push(w);
       }
       if (cur.length) lines.push({ ws: cur, w: curW });
+      return { lines, size, leading, tracking, indent, width, align: c.align || "left", spaceW };
+    }
+
+    // altezza che quel testo occuperebbe, senza disegnarlo e senza
+    // muovere il cursore: serve per disegnare PRIMA il fondino e poi il
+    // testo sopra, invece di scriverlo due volte
+    api.measure = function (runs, o2) {
+      const c = o2 || {};
+      const L = layout(runs, c);
+      return L.lines.length * L.leading + (c.after || 0);
+    };
+
+    api.text = function (runs, o2) {
+      const c = o2 || {};
+      const L = layout(runs, c);
+      const { lines, size, leading, tracking, indent, width, align, spaceW } = L;
+      if (!lines.length) return api;
 
       // 3) resa, con salto pagina quando la riga non ci sta più
       lines.forEach((ln, i) => {
@@ -200,6 +316,7 @@
       need(labSize + valSize + 8);
       const colW = maxW / cols.length;
       const y0 = y;
+      let yMax = y0;
       cols.forEach((col, i) => {
         y = y0;
         const x = mx + colW * i;
@@ -208,16 +325,54 @@
         y += 2.4;
         api.text([{ t: col.value, b: true, c: col.color }], { size: valSize, leading: valSize * 1.2,
           width: colW - 6, indent: x - mx });
+        if (y > yMax) yMax = y;
       });
+      // sotto la colonna più alta, non sotto l'ultima: se un valore va a capo
+      // e non è quello di destra, quel che segue gli finisce addosso
+      y = yMax;
       return api;
     };
 
     api.page = () => { newPage(); return api; };
 
+    // Piede di pagina ripetuto. Si registra qui e si disegna in fondo, alla
+    // serializzazione, perché solo allora si sa quante pagine sono uscite:
+    // "3 di 6" non si può scrivere mentre si compone la terza.
+    //   fn(n, tot) -> { left, right }
+    let footerFn = null, footerSize = 6.8, footerColor = [0.55, 0.55, 0.58], decorated = false;
+    api.footer = function (fn, o2) {
+      footerFn = fn;
+      if (o2 && o2.size) footerSize = o2.size;
+      if (o2 && o2.color) footerColor = o2.color;
+      return api;
+    };
+    function footerOps(n, tot) {
+      if (!footerFn) return "";
+      const parts = footerFn(n, tot) || {};
+      const yb = mbot * 0.52;                       // dal piede, dentro il margine
+      let s = `BT\n/F1 ${footerSize} Tf\n${rgb(footerColor)} rg\n`;
+      if (parts.left) {
+        const t = toWinAnsi(parts.left);
+        s += `1 0 0 1 ${mx.toFixed(2)} ${yb.toFixed(2)} Tm (${esc(t)}) Tj\n`;
+      }
+      if (parts.right) {
+        const t = toWinAnsi(parts.right);
+        const x = W - mx - widthOf(t, footerSize, false, 0);
+        s += `1 0 0 1 ${x.toFixed(2)} ${yb.toFixed(2)} Tm (${esc(t)}) Tj\n`;
+      }
+      return s + "ET\n";
+    }
+
     // ---------- serializzazione ----------
     api.bytes = function () {
       if (buf) { pages.push(buf); buf = ""; }
       if (!pages.length) pages.push("");
+      // una volta sola: bytes() viene chiamata due volte (blob e download),
+      // e senza guardia il piede si stamperebbe sovrapposto a se stesso
+      if (footerFn && !decorated) {
+        for (let i = 0; i < pages.length; i++) pages[i] += footerOps(i + 1, pages.length);
+        decorated = true;
+      }
       const objs = [];
       const nPages = pages.length;
       const kids = [];

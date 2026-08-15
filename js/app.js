@@ -1226,14 +1226,16 @@
   }
 
   // ---- Navigazione: sidebar a sinistra ----
-  const VIEWS = ["landing", "allstocks", "plan", "track", "macro", "dashboard"];
+  // Piano operativo e Track record sono stati tolti dal sito: restano solo
+  // home, elenco società e macro. js/plan.js resta caricato perché la vista
+  // Macro usa Plan.stance() per il punteggio e la postura del ciclo — è una
+  // libreria condivisa, non la vista.
+  const VIEWS = ["landing", "allstocks", "macro", "dashboard"];
   function showView(name) {
     VIEWS.forEach(v => { const elv = $("#" + v); if (elv) elv.classList.toggle("hidden", v !== name); });
     document.querySelectorAll("#sideNav button").forEach(b =>
       b.classList.toggle("active", b.dataset.view === name));
     if (name === "allstocks") { renderAll(); const s = $("#allSearch"); if (s) s.focus(); }
-    if (name === "plan") renderPlan();
-    if (name === "track") renderTrack();
     if (name === "macro") renderMacro();
     if (name !== "dashboard") setHash(name === "landing" ? "" : name);   // deep-link
     window.scrollTo({ top: 0 });
@@ -1272,7 +1274,7 @@
     const up = h.toUpperCase();
     if (COMPANIES[h]) return selectCompany(h);
     if (COMPANIES[up]) return selectCompany(up);
-    if (["allstocks", "track", "macro"].includes(h)) return showView(h);
+    if (["allstocks", "macro"].includes(h)) return showView(h);
     showView("landing");
   }
   window.addEventListener("hashchange", () => {
@@ -1960,7 +1962,24 @@
       const c = current.company;
       const key = c._key || c.ticker;
       const day = new Date().toISOString().slice(0, 10);
-      reportDoc(current).download(`Aequm-${key.replace(/[^\w.-]/g, "")}-${day}.pdf`);
+      // Il documento vive in js/report.js: è una nota di metodo in prosa, non
+      // una copia stampata della scheda, e non condivide nulla con la UI.
+      //
+      // Si ricalcola con la locale inglese e la si rimette subito a posto: il
+      // motore formatta le grandezze misurate dietro ai driver con la lingua
+      // del sito, e su un sito in italiano uscirebbe "1.234,5" dentro un testo
+      // inglese, dove quel numero si legge come milleduecento.
+      const prevLoc = window.TQ_LOCALE;
+      let D = current;
+      try {
+        window.TQ_LOCALE = "en-GB";
+        D = Engine.computeAll(c, getOv(key));
+      } catch (e) {
+        D = current;          // meglio il report con i numeri della schermata che nessun report
+      } finally {
+        window.TQ_LOCALE = prevLoc;
+      }
+      window.TQ_reportDoc(D).download(`Aequm-${key.replace(/[^\w.-]/g, "")}-${day}.pdf`);
     } catch (e) {
       console.error("Report PDF non generato:", e);
     } finally {

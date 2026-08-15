@@ -1,7 +1,7 @@
 {
   "_nota": "Parametri di mercato del metodo (fonte prevista: Damodaran, pages.stern.nyu.edu/~adamodar). I valori qui sotto sono STIME RAGIONEVOLI di partenza: aggiornali 1-2 volte l'anno dai dataset ufficiali — 'Implied ERP' (home page), 'Country Risk Premiums' (ctryprem), 'Betas by Industry' (datacurrent), 'EV/EBITDA by Industry' (vebitda), 'Working Capital' (wcdata). Il rf viene aggiornato automaticamente dal build quando l'endpoint treasury è disponibile.",
-  "updatedAt": "2026-08-07",
-  "rf": 0.0463,
+  "updatedAt": "2026-08-14",
+  "rf": 0.0468,
   "erp": 0.046,
   "crp": {
     "US": 0.0,

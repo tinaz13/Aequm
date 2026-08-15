@@ -160,9 +160,15 @@ def transform(ticker, data):
     ffo = [ocf[k] - dwc[k] for k in range(3)]
     capex = [C(y, "capitalExpenditure") / MLN for y in yrs]       # negativo
     # API "stable": i dividendi sono in netDividendsPaid (fallback: commonDividendsPaid)
-    div = [(_num(cf.get(y, {}).get("netDividendsPaid")) or _num(cf.get(y, {}).get("commonDividendsPaid"))) / MLN for y in yrs]
+    div_only = [(_num(cf.get(y, {}).get("netDividendsPaid")) or _num(cf.get(y, {}).get("commonDividendsPaid"))) / MLN for y in yrs]
     buyback = [C(y, "commonStockRepurchased") / MLN for y in yrs]
-    div = [div[k] + buyback[k] for k in range(3)]                 # dividendi + buyback
+    # Il rendiconto del foglio ha UNA riga sola, «Dividendi ed acqu. azioni
+    # proprie»: dividendi e buyback stanno insieme, ed è da lì che escono il
+    # pay-out, il flusso di cassa discrezionale e il dividend yield «incl.
+    # buyback». I dividendi puri restano però disponibili a parte, perché
+    # l'analisi di liquidità chiede quelli e non la remunerazione totale
+    # (vedi `announcedDividends` più sotto).
+    div = [div_only[k] + buyback[k] for k in range(3)]             # dividendi + buyback
 
     # ---- ratio strutturali dall'ultimo consuntivo ----
     i2 = 2
@@ -177,8 +183,10 @@ def transform(ticker, data):
     if not (0.0 <= eff_tax <= 0.6):
         eff_tax = 0.25
     payout = 0.0
+    payout_div = 0.0            # solo dividendi, senza buyback: serve alla liquidità
     if net[i2] > 0:
         payout = min(max(-div[i2] / net[i2], 0.0), 1.5)
+        payout_div = min(max(-div_only[i2] / net[i2], 0.0), 1.5)
 
     # ---- STIME (indici 3,4,5) da analyst estimates + fallback crescita ----
     est = _by_year(data.get("estimates"))
@@ -373,7 +381,16 @@ def transform(ticker, data):
         # resta prudente: chi conosce le linee della società le inserisce.
         "committedLines": 0, "capitalIncrease": 0,
         "assetDisposals": 0, "otherSources": 0, "assetPurchases": 0,
-        "announcedDividends": round(-est_div[0], 1) if est_div[0] < 0 else 0,
+        # La riga del foglio è «Eventuali dividendi annunciati»: dividendi, non
+        # remunerazione totale. Lo stesso foglio, quando intende entrambi, lo
+        # scrive per esteso nel rendiconto («Dividendi ed acqu. azioni
+        # proprie») — qui no. Prima ci finiva il pay-out completo, buyback
+        # compresi: su Alphabet 106 mld di «dividendi annunciati» quando i
+        # dividendi veri sono una frazione, su 141 società su 192 questa riga
+        # da sola valeva più della metà degli impieghi. Ma il buyback non è un
+        # impegno: è discrezionale e si sospende in un giorno, mentre l'analisi
+        # di liquidità misura la capacità di coprire ciò che si DEVE pagare.
+        "announcedDividends": round(payout_div * est_net[0], 1) if est_net[0] > 0 else 0,
         "otherUses": 0,
     }
 
