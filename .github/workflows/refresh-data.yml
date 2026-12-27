@@ -1,0 +1,60 @@
+name: Refresh data (Yahoo Finance)
+
+# Aggiorna il sito anche quando il Mac è spento. Scarica gli stessi dati di
+# build/refresh_daily.sh e li pubblica con build/publish.sh, che si rifiuta di
+# mandare online dati incompleti o vecchi.
+# NB: `schedule` parte solo dal branch predefinito (main); i dati però vengono
+# letti e scritti sempre sul branch che GitHub Pages pubblica (SITE_BRANCH).
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"    # dopo la chiusura di Wall Street, lun-ven
+  workflow_dispatch: {}
+  push:
+    paths: [".github/workflows/refresh-data.yml"]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: refresh-data
+
+env:
+  SITE_BRANCH: aequm-rebrand-yahoo-data
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SITE_BRANCH }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install --quiet yfinance==1.5.2
+
+      - name: Company data
+        run: python3 -u build/build.py --source yahoo --sleep 0.2
+
+      - name: Closing prices
+        run: python3 -u build/prices.py || true
+
+      - name: Macro
+        run: python3 build/macro.py || true
+
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash build/publish.sh
+
+      # I push fatti da un workflow non fanno ripartire GitHub Pages da soli.
+      - name: Rebuild the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
