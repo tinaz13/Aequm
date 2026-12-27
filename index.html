@@ -16,15 +16,15 @@
 <aside class="sidebar" id="sidebar">
   <div class="side-top">
     <div class="brand" id="brandHome">
-      <!-- marchio Aequm: la "A" il cui doppio traverso forma il segno "=" (aequus = equo, in equilibrio) -->
-      <svg class="brand-mark" width="23" height="23" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-        <defs><linearGradient id="gradLogo" x1="5.6" y1="26.6" x2="26.4" y2="5.2" gradientUnits="userSpaceOnUse"><stop stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs>
-        <g stroke="url(#gradLogo)" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5.6 26.6 16 5.2l10.4 21.4"/>
-          <path d="M12.4 17.8h7.2M10.2 22.4h11.6"/>
-        </g>
+      <!-- marchio Aequm: due barre uguali, il segno "=" (aequum = uguale, equo),
+           sfalsate come prezzo e valore. Stesso disegno in favicon.svg. -->
+      <svg class="brand-mark" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="gradLogo" x1="3" y1="29" x2="29" y2="3" gradientUnits="userSpaceOnUse"><stop stop-color="#0A84FF"/><stop offset="1" stop-color="#5E5CE6"/></linearGradient></defs>
+        <rect width="32" height="32" rx="9" fill="url(#gradLogo)"/>
+        <rect x="10.5" y="9.6" width="15" height="4.4" rx="2.2" fill="#fff"/>
+        <rect x="6.5" y="18" width="15" height="4.4" rx="2.2" fill="#fff"/>
       </svg>
-      <span class="brand-name nav-label">Aequm</span>
+      <span class="brand-name">Aequm</span>
     </div>
     <button class="side-toggle" id="sideToggle" aria-label="Collapse or expand the sidebar" title="Collapse/expand">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4v16M9 4h11M9 12h11M9 20h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

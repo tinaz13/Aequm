@@ -17,6 +17,10 @@
 
   // ---------- Dizionario IT → EN (match esatto sul testo di un nodo/attributo) ----------
   var DICT = {
+    // -- dato mancante (FRED o Yahoo non hanno risposto) --
+    "n.d.": "n/a",
+    ". Classificazione euristica dai segnali qui sotto, non una previsione.": "Heuristic classification from the signals below, not a forecast.",
+
     // -- chrome / navigazione --
     "Tutte le aziende": "All companies",
     "Navigazione": "Navigation",

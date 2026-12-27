@@ -2135,11 +2135,11 @@
 
     const cred = rtbl([
       { section: "Indici di credito" },
-      { cells: ["Return on Assets (ROA = Ebit/CIN)", ...r.roa.map(v => fmtP(v)), "", ""] },
+      { cells: ["Return on Assets (ROA = Ebit/NIC)", ...r.roa.map(v => fmtP(v)), "", ""] },
       { cells: ["Ebitda/Oneri Fin. Lordi (Coverage)", ...r.coverage.map(v => fmtX(v)), "", ""] },
-      { cells: ["PFN/Ebitda (Leverage)", ...r.leverage.map(v => fmtX(v, 2)), "", ""] },
+      { cells: ["Net debt/Ebitda (Leverage)", ...r.leverage.map(v => fmtX(v, 2)), "", ""] },
       { cells: ["Debiti Fin. Lordi/Ebitda (Gross Leverage)", ...r.grossLeverage.map(v => fmtX(v, 2)), "", ""] },
-      ...(r.pfnRab ? [{ cells: ["PFN/RAB", ...r.pfnRab.map(v => fmtP(v)), "", ""] }] : []),
+      ...(r.pfnRab ? [{ cells: ["Net debt/RAB", ...r.pfnRab.map(v => fmtP(v)), "", ""] }] : []),
       { cells: ["FFO/Debiti Fin. Lordi (Payback ratio 1)", ...r.ffoDebt.map(v => fmtP(v)), "", ""] },
       { cells: ["FCF/Debiti Fin. Lordi (Payback ratio)", ...r.fcfDebt.map(v => fmtP(v)), "", ""] },
       { cells: ["PFN/Capitale Investito Netto", ...r.pfnCin.map(v => fmtP(v)), "", ""] },
@@ -2184,7 +2184,7 @@
           `<option value="${v}" ${v === s.score ? "selected" : ""}>${v}</option>`).join("");
       return `
       <div class="meter${s.excluded ? " meter-off" : ""}">
-        <div class="m-label"><b style="color:var(--text)">${s.label}</b>${s.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span style="font-size:12px">${
+        <div class="m-label"><b style="color:var(--text)">${s.label}</b>${s.manual ? ' <span class="ov-tag">manual</span>' : ""}<br><span style="font-size:12px">${
           s.measured
             ? (s.measured.value ? `<b class="m-meas">${s.measured.value}</b> <span class="m-sep">·</span> ` : "") +
               `<span class="m-lab">${s.measured.label}</span>` +
@@ -2198,7 +2198,7 @@
     return `
       <div class="card">
         <h3>Profilo di business</h3>
-        <div class="card-sub">Dieci driver del metodo: sotto ciascuno c'è la grandezza da cui lo score è ricavato, con le fasce del foglio di calcolo. <b>Modificali con i menu</b> per inserire il tuo giudizio (scala 0-7, situazione competitiva e barriere 0-11)${anyManual ? ' · <button class="ov-reset" data-ov-sec="business">ripristina automatici</button>' : ""}</div>
+        <div class="card-sub">The method's ten drivers: under each one is the figure its score is derived from, using the workbook's bands. <b>Edit them with the menus</b> to enter your own judgement (scale 0-7, competitive situation and barriers 0-11)${anyManual ? ' · <button class="ov-reset" data-ov-sec="business">restore automatic</button>' : ""}</div>
         ${meters}
         <div class="verdict" style="margin-top:22px; padding:22px 26px">
           <div class="verdict-score" style="width:84px;height:84px;font-size:30px;border-radius:20px">${fmtN(bp.media, 1)}</div>
@@ -2225,18 +2225,18 @@
               fmtVal(m), pill(fmtN(m.score, 1), m.score, 6)],
       cellCls: ["row-head", "", ""],
     }));
-    const bandTable = tbl(["Fascia", "Ricavi (EUR)", "Ebitda Margin", "ROA", "Coverage", "Leverage", "FCF/PFN", "PFN/CIN"], [
-      { cells: ["Eccellente (6-5)", "> 10 mld", "≥ 50%", "≥ 20%", "≥ 15x", "≤ 1,5x*", "≥ 18%*", "≤ 25%*"] },
-      { cells: ["Ottimo (5-4)", "5-10 mld", "33-50%", "16-20%", "10-15x", "1,5-2,5x", "11-18%", "25-50%"] },
-      { cells: ["Buono (4-3)", "1,5-5 mld", "20-33%", "12-16%", "5-10x", "2,5-3,5x", "6,5-11%", "50-70%"] },
-      { cells: ["Sufficiente (3-2)", "0,5-1,5 mld", "12-20%", "8-12%", "2,5-5x", "3,5-4,5x", "2,5-6,5%", "70-80%"] },
-      { cells: ["Insufficiente (2-1)", "0,25-0,5 mld", "5-12%", "4-8%", "1,5-2,5x", "4,5-5,5x", "-2-2,5%", "80-90%"] },
-      { cells: ["Grav. insuff. (1-0)", "< 0,25 mld", "< 5%", "< 4%", "< 1,5x", "> 5,5x", "< -2%", "> 90%"] },
+    const bandTable = tbl(["Band", "Revenue (EUR)", "Ebitda margin", "ROA", "Coverage", "Leverage", "FCF/Net debt", "Net debt/NIC"], [
+      { cells: ["Excellent (6-5)", "> 10 bn", "≥ 50%", "≥ 20%", "≥ 15x", "≤ 1.5x*", "≥ 18%*", "≤ 25%*"] },
+      { cells: ["Great (5-4)", "5-10 bn", "33-50%", "16-20%", "10-15x", "1.5-2.5x", "11-18%", "25-50%"] },
+      { cells: ["Good (4-3)", "1.5-5 bn", "20-33%", "12-16%", "5-10x", "2.5-3.5x", "6.5-11%", "50-70%"] },
+      { cells: ["Sufficient (3-2)", "0.5-1.5 bn", "12-20%", "8-12%", "2.5-5x", "3.5-4.5x", "2.5-6.5%", "70-80%"] },
+      { cells: ["Insufficient (2-1)", "0.25-0.5 bn", "5-12%", "4-8%", "1.5-2.5x", "4.5-5.5x", "-2 to 2.5%", "80-90%"] },
+      { cells: ["Sev. insufficient (1-0)", "< 0.25 bn", "< 5%", "< 4%", "< 1.5x", "> 5.5x", "< -2%", "> 90%"] },
     ]);
     return `
       <div class="card">
         <h3>Profilo finanziario</h3>
-        <div class="card-sub">Sette metriche, ciascuna calcolata anno per anno sui tre esercizi consuntivi e poi mediata, valutate sulle soglie del foglio · score 0-6${fp.netCash ? " · <b style='color:var(--green)'>posizione di cassa netta</b>: leverage, FCF leverage e PFN/CIN in fascia Eccellente" : ""}</div>
+        <div class="card-sub">Seven metrics, each computed year by year over the three reported years and then averaged, assessed on the workbook thresholds · score 0-6${fp.netCash ? " · <b style='color:var(--green)'>net cash position</b>: leverage, FCF leverage and net debt/NIC in the Excellent band" : ""}</div>
         ${tbl(["Metrica", "Valore", "Score"], rows)}
         <div class="verdict" style="margin-top:22px; padding:22px 26px">
           <div class="verdict-score" style="width:84px;height:84px;font-size:30px;border-radius:20px">${fmtN(fp.media, 1)}</div>
@@ -2294,11 +2294,11 @@
     fontiRows.push({ cells: ["Totale fonti", fmtM(L.totFonti)], cls: "row-total" });
     impRows.push({ cells: ["Totale impieghi", fmtM(L.totImpieghi)], cls: "row-total" });
     const scale = [
-      ["≥ 1,40x", "Eccellente", "+1"],
-      ["da 1,20x a 1,39x", "Soddisfacente", "0"],
-      ["da 1,10x a 1,19x", "Sufficiente", "0"],
-      ["da 0,80x a 1,09x", "Insufficiente", "−1"],
-      ["< 0,80x", "Critica", "Evitare l'investimento"],
+      ["≥ 1.40x", "Eccellente", "+1"],
+      ["1.20x to 1.39x", "Soddisfacente", "0"],
+      ["1.10x to 1.19x", "Sufficiente", "0"],
+      ["0.80x to 1.09x", "Insufficiente", "−1"],
+      ["< 0.80x", "Critica", "Evitare l'investimento"],
     ];
     const scaleHtml = scale.map(s => `<div class="js-row ${s[1] === L.giudizio ? "active" : ""}"><span>${s[0]}</span><span>${s[1]}</span><span>${s[2]}</span></div>`).join("");
     return `
@@ -2333,16 +2333,16 @@
         `<option value="${v}" ${v === it.value ? "selected" : ""}>${v > 0 ? "+" + v : v}</option>`).join("");
       return `
       <div class="q-row">
-        <div class="q-text"><b>${it.q}</b>${it.manual ? ' <span class="ov-tag">manuale</span>' : ""}<br><span class="muted">${it.range}</span>${
+        <div class="q-text"><b>${it.q}</b>${it.manual ? ' <span class="ov-tag">manual</span>' : ""}<br><span class="muted">${it.range}</span>${
           it.measured ? `<br><span class="q-meas">${it.measured.value ? `<b class="m-meas">${it.measured.value}</b> <span class="m-sep">·</span> ` : ""}${it.measured.label}</span>${
             it.measured.note ? `<br><i class="m-note">${it.measured.note}</i>` : ""}` : ""}</div>
-        <select class="ov-select" data-ov-sec="qualitative" data-ov-key="${it.idx}" aria-label="Risposta domanda ${it.idx + 1}">${opts}</select>
+        <select class="ov-select" data-ov-sec="qualitative" data-ov-key="${it.idx}" aria-label="Answer to question ${it.idx + 1}">${opts}</select>
       </div>`;
     }).join("");
     return `
       <div class="card">
         <h3>Profilo di mercato · valutazione qualitativa</h3>
-        <div class="card-sub">Dodici domande sul titolo (Σ risposte ÷ 3 = notch sul rating): le risposte proposte sono automatiche — <b>modificale con i menu</b> per inserire il tuo giudizio${anyManual ? ' · <button class="ov-reset" data-ov-sec="qualitative">ripristina automatiche</button>' : ""}</div>
+        <div class="card-sub">Twelve questions on the stock (Σ answers ÷ 3 = notch on the rating): the proposed answers are automatic. <b>Edit them with the menus</b> to enter your own judgement${anyManual ? ' · <button class="ov-reset" data-ov-sec="qualitative">restore automatic</button>' : ""}</div>
         ${rows}
         <div class="verdict" style="margin-top:22px; padding:22px 26px">
           <div class="verdict-score" style="width:84px;height:84px;font-size:26px;border-radius:20px">${(q.notch >= 0 ? "+" : "") + fmtN(q.notch, 2)}</div>
@@ -2377,10 +2377,10 @@
         ${M.rows.some(x => x.na) ? `<p class="me-note-ev">I multipli costruiti sull'enterprise value non compaiono: in banche, assicurazioni e società di intermediazione la posizione finanziaria netta è raccolta e portafoglio titoli, non debito operativo, e il passaggio da EV a equity non ha significato. Restano i multipli sull'equity.</p>` : ""}
         <div class="tp-cards" style="margin-top:20px">
           <div class="tp-card${M.w5 ? "" : " tp-off"}"><div class="t">Target medio (multipli 5y)</div><div class="p">${fmtPrice(M.tp5avg, cur)}</div><div class="d ${cls(M.up5)}">${signP(M.up5)}</div>
-            <div class="seg seg-mini" data-rel="mult5" role="group" aria-label="Rilevante 5y">${
+            <div class="seg seg-mini" data-rel="mult5" role="group" aria-label="Relevant 5y">${
               ["auto", "1", "0"].map(v => `<button data-val="${v}" class="${(M.ov5 === undefined ? "auto" : M.ov5 ? "1" : "0") === v ? "active" : ""}">${v === "auto" ? "Auto" : v === "1" ? "SI" : "NO"}</button>`).join("")}</div></div>
           <div class="tp-card${M.w3 ? "" : " tp-off"}"><div class="t">Target medio (multipli 3y)</div><div class="p">${fmtPrice(M.tp3avg, cur)}</div><div class="d ${cls(M.up3)}">${signP(M.up3)}</div>
-            <div class="seg seg-mini" data-rel="mult3" role="group" aria-label="Rilevante 3y">${
+            <div class="seg seg-mini" data-rel="mult3" role="group" aria-label="Relevant 3y">${
               ["auto", "1", "0"].map(v => `<button data-val="${v}" class="${(M.ov3 === undefined ? "auto" : M.ov3 ? "1" : "0") === v ? "active" : ""}">${v === "auto" ? "Auto" : v === "1" ? "SI" : "NO"}</button>`).join("")}</div></div>
           <div class="tp-card" style="border-color:var(--border-strong)"><div class="t">Target price medio</div><div class="p">${fmtPrice(M.target, cur)}</div><div class="d ${cls(M.upside)}">${signP(M.upside)}</div></div>
         </div>
@@ -2413,7 +2413,7 @@
        { x: P.coCagr.ebitda, y: P.regEbitda.targetMult, name: c.ticker, main: true }],
       P.regEbitda, {
         aria: "Regressione EV/Ebitda vs crescita Ebitda",
-        xLabel: "CAGR Ebitda atteso", yLabel: "NTM EV/Ebitda", mainLabel: c.ticker + " (multiplo target)",
+        xLabel: "CAGR Ebitda atteso", yLabel: "NTM EV/Ebitda", mainLabel: c.ticker + " (target multiple)",
       });
     return `
       <div class="card">

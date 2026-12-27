@@ -973,7 +973,7 @@ const Engine = (() => {
     // de-rating strutturale: se il titolo tratta a meno della METÀ del multiplo di
     // riferimento, la convergenza assunta dai metodi relativi è quasi sempre
     // fuorviante (il mercato ha ri-prezzato il titolo): resta il DCF (valore intrinseco)
-    const xfmt = v => String(v.toFixed(1)).replace(".", ",") + "x";
+    const xfmt = v => v.toFixed(1) + "x";
     const pfnNow = f.stDebt[2] + f.ltDebt[2] - f.cash[2] - f.stInv[2];
     const evNow = c.price * c.shares + pfnNow;
     // Multipli NTM correnti: EV di oggi sulle grandezze dei prossimi dodici
@@ -1036,7 +1036,7 @@ const Engine = (() => {
     const grossDebtNow = f.stDebt[2] + f.ltDebt[2];
     const mktCapNow = c.price * c.shares;
     if (isNum(kdApparent) && kdApparent < c.wacc.rf / 2 && grossDebtNow > mktCapNow && mktCapNow > 0) {
-      const why = "debito lordo superiore alla capitalizzazione a un costo apparente del " + (kdApparent * 100).toFixed(1).replace(".", ",") +
+      const why = "debito lordo superiore alla capitalizzazione a un costo apparente del " + (kdApparent * 100).toFixed(1) +
                   "%: è la raccolta di una captive finance, non debito operativo — il ponte da EV a equity e il WACC non sono affidabili";
       out.mult = { ok: false, hard: true, reason: why };
       out.peer = { ok: false, hard: true, reason: why };
@@ -1101,7 +1101,7 @@ const Engine = (() => {
       // è debito operativo (banche, assicurazioni, captive finance).
       const fuoriScala = medio / c.price > 3 || medio / c.price < 1 / 3;
       if (fuoriScala) {
-        const verso = medio / c.price > 3 ? "supera di oltre tre volte" : "vale meno di un terzo del";
+        const verso = medio / c.price > 3 ? "supera di oltre tre volte il" : "vale meno di un terzo del";
         for (const [k] of validi)
           out[k] = { ok: false, hard: true, reason: "valutazione non attendibile: il target " + verso + " prezzo di mercato con meno di tre metodi a confronto" };
       }
