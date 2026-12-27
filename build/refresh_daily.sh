@@ -55,3 +55,6 @@ python3 macro.py || true
 # Loghi societari (CDN pubblico, nessuna chiave): scarica solo quelli mancanti,
 # quindi a regime non fa nulla. Serve quando entrano società nuove.
 python3 logos.py || true
+
+# Manda online i dati appena scaricati. Si ferma da solo se sono rotti.
+bash publish.sh

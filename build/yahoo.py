@@ -311,6 +311,20 @@ def fetch_company(ticker):
     price = to_fin(_f(info.get("currentPrice")) or _f(info.get("regularMarketPrice")))
     mktcap = to_fin_cap(_f(info.get("marketCap")))
 
+    # Yahoo a volte risponde a metà: i bilanci arrivano, anagrafica, quotazione
+    # o storico no. Senza questo controllo la società passava per aggiornata e
+    # SOVRASCRIVEVA il dato buono con prezzo 0, zero azioni e settore vuoto (il
+    # 27/12/2026 è successo a nove, Alphabet compresa). Sollevando l'errore,
+    # build.py la ritenta e nel frattempo tiene il dato precedente.
+    mancanti = [nome for nome, ok in (
+        ("quotazione", price),
+        ("azioni", mktcap or shares_now),
+        ("settore", info.get("sector")),
+        ("storico prezzi", hist is not None and not hist.empty),
+    ) if not ok]
+    if mancanti:
+        raise RuntimeError("risposta incompleta di Yahoo: manca " + ", ".join(mancanti))
+
     # Azioni: nelle società con più categorie di titoli Yahoo riporta in
     # `sharesOutstanding` le sole azioni della linea quotata, mentre la
     # capitalizzazione copre TUTTA la società — lo stesso perimetro dei bilanci
@@ -371,8 +385,6 @@ def fetch_company(ticker):
         pass          # senza stime transform.py usa le sue euristiche di crescita
 
     country = COUNTRY_ISO.get(info.get("country") or "", (info.get("country") or "US")[:2].upper())
-    if not price and ev_rows and ev_rows[0].get("stockPrice"):
-        price = ev_rows[0].get("stockPrice")
 
     profile = [{
         "companyName": info.get("longName") or info.get("shortName") or ticker,

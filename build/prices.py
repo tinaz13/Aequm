@@ -304,7 +304,7 @@ def main():
                 print(f"   ⚠  {tk}: chiusura {close:.4g} contro prezzo {old:.4g}, prezzo NON aggiornato",
                       file=sys.stderr)
                 continue
-            if old is None or abs(close / old - 1) > 1e-9:
+            if not old or abs(close / old - 1) > 1e-9:      # old può essere 0
                 c["price"] = close
                 refreshed.append(tk)
             c["priceAt"] = cals[rec["ci"]][-1]

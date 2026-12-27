@@ -292,6 +292,12 @@ def main():
         "assets": assets,
         "indicators": indicators,
     }
+    # FRED a volte rifiuta le richieste (403): senza le serie della fase il
+    # risultato è un guscio vuoto, e scriverlo cancellerebbe la lettura buona
+    # del giorno prima. Si tiene quella, con la sua data.
+    if phase == "n.d." and os.path.exists(OUT):
+        sys.exit("✗ macro.py: serie FRED non disponibili, tengo i dati precedenti")
+
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     with open(OUT_JS, "w", encoding="utf-8") as f:
